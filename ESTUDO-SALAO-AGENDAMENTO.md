@@ -835,3 +835,16 @@ FASE 4 — Retenção (semana 6)
 `mueltec.github.io/texasbarbearia/` com `base:'/texasbarbearia/'` —
 **trocar pra `'/'` quando o DNS do texasbarbearia.com apontar pro repo**
 (também o `404.html` detecta o prefixo automaticamente).
+
+**Firebase configurado (19/12/2026) — sem mais modo demo:**
+- Projeto `texas-barbearia-66216` (Plano Spark/grátis), app Web `texas-web`
+- Chaves no `.env` (versionado de propósito — config web do Firebase é
+  pública por design; o build do Actions precisa dela)
+- Login Google ativado (e-mail de suporte: samuelpdrsilva@gmail.com)
+- Firestore criado em `southamerica-east1` (São Paulo), edição Standard,
+  regras iniciais bloqueadas (sync de dados ainda não implementado —
+  o store continua em localStorage por enquanto)
+- Domínio autorizado: `mueltec.github.io` (redirect do OAuth)
+- Admin do painel: claim `role` OU lista `VITE_ADMIN_EMAILS` no `.env`
+  (sem Cloud Function não existe custom claim)
+- Testado ponta a ponta: login Google + `/admin` liberado, local e no ar
