@@ -533,6 +533,7 @@ button { font-family: inherit; }
   align-items: center;
   justify-content: center;
   gap: 0;
+  min-height: 44px;
   margin-bottom: 16px;
   padding: 0;
   border: 0;
@@ -1291,7 +1292,7 @@ button { font-family: inherit; }
   }
 
   /* rodapé da sidebar do painel (Sair) */
-  .admin-side__foot .btn { padding: 13px 6px; }
+  .admin-side__foot .btn { padding: 14px 6px; }
   .admin-side:hover .admin-side__foot .btn,
-  .admin-side.is-open .admin-side__foot .btn { padding: 13px 14px; }
+  .admin-side.is-open .admin-side__foot .btn { padding: 14px 14px; }
 }
