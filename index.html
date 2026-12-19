@@ -51,7 +51,8 @@
           }).join('?');
           var segs = l.pathname.split('/').filter(Boolean);
           var base = segs[0] === 'texasbarbearia' ? '/' + segs[0] : '';
-          window.history.replaceState(null, null, base + '/' + decoded + l.hash);
+          // decoded já começa com '/' — não adicionar mais uma barra
+          window.history.replaceState(null, null, base + decoded + l.hash);
         }
       })(window.location);
     </script>
