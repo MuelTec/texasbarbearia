@@ -45,11 +45,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
-      // Papel: custom claim (configurado no console) ou e-mail do dono
+      // Papel: custom claim (se existir) OU lista VITE_ADMIN_EMAILS do .env
+      // (sem Cloud Function não dá pra criar claim — a lista cobre o dono)
       if (u) {
         const claims = (await u.getIdTokenResult()).claims;
         const claimRole = claims['role'] as string | undefined;
-        setRole(claimRole === 'admin' ? 'admin' : 'cliente');
+        const allow = String(import.meta.env.VITE_ADMIN_EMAILS ?? '')
+          .split(',')
+          .map((s: string) => s.trim().toLowerCase())
+          .filter(Boolean);
+        const isAdmin =
+          claimRole === 'admin' ||
+          (!!u.email && allow.includes(u.email.toLowerCase()));
+        setRole(isAdmin ? 'admin' : 'cliente');
       } else {
         setRole(null);
       }

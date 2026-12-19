@@ -1,7 +1,9 @@
 node_modules/
 dist/
-.env
 .env.local
 *.log
 .DS_Store
 *.tsbuildinfo
+# .env (chaves VITE_FIREBASE_*) é versionado de propósito:
+# a config web do Firebase é pública por design (entrega no bundle JS)
+# e o build do GitHub Actions precisa dela.
