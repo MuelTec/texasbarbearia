@@ -320,7 +320,8 @@ button { font-family: inherit; }
 }
 .cal__day {
   aspect-ratio: 1 / 1;
-  min-height: 40px;
+  /* alvo de toque confortável no celular (40px era pequeno demais) */
+  min-height: 44px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -455,8 +456,10 @@ button { font-family: inherit; }
 
 /* ---------- Dashboard do painel ---------- */
 .dash-greet h2 { margin: 6px 0 0; font-size: 26px; letter-spacing: 0.02em; }
-.dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.dash-grid--3 { grid-template-columns: repeat(3, 1fr); }
+/* minmax(0,1fr) em todos os grids do painel: com 1fr puro a trilha tem
+   piso min-content e a página inteira passa a não caber no celular */
+.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dash-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dash-stat__k {
   font-size: 11px;
   text-transform: uppercase;
@@ -529,7 +532,7 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 0;
   margin-bottom: 16px;
   padding: 0;
   border: 0;
@@ -540,12 +543,17 @@ button { font-family: inherit; }
   width: 100%;
   cursor: pointer;
 }
-.admin-side__brand img { width: 40px; height: 40px; border-radius: 50%; }
+.admin-side__brand img { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; }
 .admin-side__brand span {
   font-weight: 800;
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.1em;
+  /* colapsado: o texto não ocupa espaço — assim só a logo fica
+     no rail e ela centraliza de verdade */
+  width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .admin-side__brand small {
   display: block;
@@ -589,7 +597,9 @@ button { font-family: inherit; }
 }
 .container--wide { max-width: 1180px; }
 /* conteúdo começa depois do rail (68px) */
-.admin-layout > .container { margin-left: 68px; }
+/* min-width:0 — sem isso o container não encolhe abaixo do min-content
+   dos filhos e a página transborda no celular (406px em viewport 390) */
+.admin-layout > .container { margin-left: 68px; min-width: 0; }
 
 /* --- colapsado: rótulos invisíveis --- */
 .admin-side__brand span,
@@ -611,6 +621,7 @@ button { font-family: inherit; }
 .admin-side:hover .admin-side__brand,
 .admin-side.is-open .admin-side__brand {
   justify-content: flex-start;
+  gap: 10px;
   margin-bottom: 22px;
 }
 .admin-side:hover .admin-side__brand span,
@@ -633,7 +644,7 @@ button { font-family: inherit; }
 .admin-side.is-open .admin-side__foot .btn { padding: 8px 14px; font-size: 13px; }
 
 /* ---------- Painel: KPIs estilo CRM ---------- */
-.kpi-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.kpi-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .kpi {
   border-radius: 18px;
   padding: 22px;
@@ -664,7 +675,7 @@ button { font-family: inherit; }
   font-variant-numeric: tabular-nums;
 }
 .kpi__h { font-size: 12px; margin-top: 10px; opacity: 0.7; }
-.kpi-side { display: grid; grid-template-columns: 1fr; gap: 12px; align-content: start; }
+.kpi-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .kpi-mini {
   display: flex;
   align-items: center;
@@ -707,7 +718,7 @@ button { font-family: inherit; }
 .kpi-mini__b.down { color: var(--danger); border-color: var(--danger); }
 
 /* ---------- Painel: gráficos ---------- */
-.dash-charts { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.dash-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .dash-chart-card h3 { margin: 0; font-size: 14px; }
 .dash-chart-card .sub {
   font-size: 11px;
@@ -750,7 +761,7 @@ button { font-family: inherit; }
 
 .rel-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
@@ -768,7 +779,7 @@ button { font-family: inherit; }
 }
 .cli-toolbar {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 14px;
 }
@@ -798,7 +809,7 @@ button { font-family: inherit; }
 /* aniversariantes + top 5 lado a lado */
 .cli-duo {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-top: 14px;
   align-items: start;
@@ -806,10 +817,10 @@ button { font-family: inherit; }
 
 /* resumo com 4 cartões */
 @media (min-width: 640px) {
-  .kpi-row.cli-resumo { grid-template-columns: repeat(2, 1fr); }
+  .kpi-row.cli-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) {
-  .kpi-row.cli-resumo { grid-template-columns: repeat(4, 1fr); }
+  .kpi-row.cli-resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* cabeçalho de seção com botão ocultar/mostrar */
@@ -953,8 +964,8 @@ button { font-family: inherit; }
 
 @media (min-width: 768px) {
   .caixa-form { flex-wrap: nowrap; }
-  .cli-toolbar { grid-template-columns: 2fr 1fr; }
-  .cli-duo { grid-template-columns: 1fr 1fr; }
+  .cli-toolbar { grid-template-columns: 2fr minmax(0, 1fr); }
+  .cli-duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 /* ============================================================
@@ -1027,7 +1038,7 @@ button { font-family: inherit; }
 .ag-lista { display: flex; flex-direction: column; gap: 8px; }
 .ag-linha {
   display: grid;
-  grid-template-columns: 62px 1fr auto;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   padding: 12px 14px;
@@ -1234,7 +1245,7 @@ button { font-family: inherit; }
   gap: 8px;
   font-size: 15px;
 }
-.ag-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.ag-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
 .ag-erro { color: var(--danger); font-size: 12px; margin: 4px 0 0; }
 .ag-form__acoes {
   display: flex;
@@ -1245,7 +1256,7 @@ button { font-family: inherit; }
 
 /* ---------- responsivo ---------- */
 @media (max-width: 700px) {
-  .ag-linha { grid-template-columns: 54px 1fr; }
+  .ag-linha { grid-template-columns: 54px minmax(0, 1fr); }
   .ag-linha__acoes {
     grid-column: 1 / -1;
     justify-content: flex-start;
@@ -1254,12 +1265,33 @@ button { font-family: inherit; }
   .ag-cal { gap: 4px; }
   .ag-dia { min-height: 66px; padding: 4px; }
   .ag-chip { font-size: 9px; padding: 1px 2px; }
-  .ag-grid2 { grid-template-columns: 1fr; }
+  .ag-grid2 { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (min-width: 1024px) {
-  .kpi-row { grid-template-columns: 1.15fr 1.15fr 0.95fr; }
-  .dash-charts { grid-template-columns: 2fr 1fr; }
-  .rel-grid { grid-template-columns: repeat(3, 1fr); }
+  .kpi-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, 0.95fr); }
+  .dash-charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .rel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dash-grid--3 { gap: 12px; }
+}
+
+/* ---------- Mobile: alvos de toque ≥ 44px (padrão Apple/Android) ----------
+   Medido no audit 390×844: logo 34px, "Painel" 35px, links de linha 19px,
+   "Sair" 33px — todos pequenos demais para o polegar. */
+@media (max-width: 640px) {
+  /* AppBar: logo + botão Painel */
+  .brand { min-height: 44px; padding: 4px 0; }
+  .btn--sm { padding: 13px 16px; }
+
+  /* links dentro de linhas de info (Instagram ↗, "Abrir →") */
+  .info-row a.info-row__v {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* rodapé da sidebar do painel (Sair) */
+  .admin-side__foot .btn { padding: 13px 6px; }
+  .admin-side:hover .admin-side__foot .btn,
+  .admin-side.is-open .admin-side__foot .btn { padding: 13px 14px; }
 }

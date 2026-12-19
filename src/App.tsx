@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, NavLink } from 'react-router-dom';
 import { Scissors, CalendarDays, Ticket, Star, type LucideIcon } from 'lucide-react';
 import { useAuth } from './lib/auth';
 import { InstallButton } from './components/InstallButton';
@@ -52,7 +52,6 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 }
 
 function TabBar() {
-  const { pathname } = useLocation();
   const tabs: { to: string; ico: LucideIcon; label: string }[] = [
     { to: '/', ico: Scissors, label: 'Início' },
     { to: '/agendar', ico: CalendarDays, label: 'Agendar' },
@@ -62,12 +61,19 @@ function TabBar() {
   return (
     <nav className="tabbar">
       {tabs.map((t) => (
-        <a key={t.to} href={t.to} className={pathname === t.to ? 'is-active' : ''}>
+        /* NavLink aplica o basename do Vite sozinho (senão 404 fora da raiz)
+           e cuida do is-active em qualquer profundidade */
+        <NavLink
+          key={t.to}
+          to={t.to}
+          end={t.to === '/'}
+          className={({ isActive }) => (isActive ? 'is-active' : '')}
+        >
           <span className="ico">
             <t.ico size={20} strokeWidth={2} />
           </span>
           {t.label}
-        </a>
+        </NavLink>
       ))}
     </nav>
   );
