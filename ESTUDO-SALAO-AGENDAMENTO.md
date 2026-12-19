@@ -805,3 +805,33 @@ FASE 4 — Retenção (semana 6)
 - Push no iOS só funciona com PWA instalado (iOS 16.4+)
 - Sem backend: lembrete automático 24h/2h depende de um **agendador** —
   v1.5 pode usar um GitHub Action diário que varre o Firestore e dispara
+
+---
+
+## 15. CORREÇÕES + MOBILE-FIRST (19/12/2026)
+
+**Bugs reportados pelo cliente e corrigidos:**
+
+1. **Navbar do cliente 404** — a `TabBar` usava `<a href>` cru; o link
+   "Agendar" levava pra `mueltec.github.io/agendar` (fora do base) → 404.
+   Virou `NavLink` (aplica basename sozinho + `is-active` dinâmico).
+2. **Logo da sidebar descentralizada** — o label invisível do botão da marca
+   ocupava espaço no rail recolhido (68px). Agora `width:0/overflow:hidden`
+   quando recolhido → logo centralizada (centro exato = 34px).
+3. **Dashboard admin transbordava no celular** (406px em viewport 390) —
+   `.container` sem `min-width:0` + grids com `1fr` puro (piso min-content).
+   Todos os grids do painel/relatórios agora usam `minmax(0,1fr)`.
+
+**Mobile-first (auditoria em iframe 390×844, iPhone):**
+
+- Alvos de toque ≥ 44px: logo AppBar, botão Painel, links de linha
+  (Instagram ↗ / "Abrir →"), Sair e marca da sidebar
+- Calendário do cliente: células de dia 40 → 44px (agenda do painel: 36×66)
+- Páginas verificadas sem overflow: home, agendar (passos 1–4 incl. Pix),
+  planos, meus-horários, login, dashboard, agenda (Hoje/Mês 7×31)
+- Inputs do passo 3 a 45px ✓, horários 45px ✓
+
+**Deploy:** repo próprio `MuelTec/texasbarbearia` (Pages workflow), site em
+`mueltec.github.io/texasbarbearia/` com `base:'/texasbarbearia/'` —
+**trocar pra `'/'` quando o DNS do texasbarbearia.com apontar pro repo**
+(também o `404.html` detecta o prefixo automaticamente).
