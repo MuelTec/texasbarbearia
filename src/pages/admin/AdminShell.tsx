@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
+import { asset } from '../../lib/asset';
 
 const TABS: { to: string; label: string; end?: boolean; ico: LucideIcon }[] = [
   { to: '/admin', label: 'Dashboard', end: true, ico: LayoutDashboard },
@@ -120,7 +121,7 @@ export function AdminShell({
           aria-label={aberto ? 'Recolher menu' : 'Expandir menu'}
           onClick={() => setAberto((v) => !v)}
         >
-          <img src="/logo.jpg" alt="" />
+          <img src={asset('logo.jpg')} alt="" />
           <span>
             Painel
             <small>Texas Barbearia</small>

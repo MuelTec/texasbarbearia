@@ -1,8 +1,11 @@
-// Domínio próprio (texasbarbearia.com) servindo na raiz → base '/'
+// Publicado em github.io/texasbarbearia/ (repo próprio MuelTec/texasbarbearia),
+// então os assets precisam do prefixo da subpasta.
+// Quando texasbarbearia.com apontar pra raiz do repo, troque pra '/'.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: '/texasbarbearia/',
   plugins: [react()],
   build: {
     rollupOptions: {

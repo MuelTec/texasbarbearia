@@ -40,20 +40,27 @@
     </style>
 
     <title>Agendar • Texas Barbearia</title>
+
+    <!-- SPA no GitHub Pages: rotas deep-link chegam via 404.html como /?/rota;
+         este script devolve a URL real antes do React bootar -->
+    <script>
+      (function (l) {
+        if (l.search.charAt(1) === '/') {
+          var decoded = l.search.slice(1).split('&').map(function (s) {
+            return s.replace(/~and~/g, '&');
+          }).join('?');
+          var segs = l.pathname.split('/').filter(Boolean);
+          var base = segs[0] === 'texasbarbearia' ? '/' + segs[0] : '';
+          window.history.replaceState(null, null, base + '/' + decoded + l.hash);
+        }
+      })(window.location);
+    </script>
   </head>
   <body>
     <div id="boot"><img class="logo" src="/logo.jpg" alt="Texas Barbearia" /></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Registra o service worker do PWA
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch((e) =>
-            console.warn('SW falhou:', e)
-          );
-        });
-      }
       // Guarda de instalação PWA (usada pelo botão "Instalar app")
       window.__texasInstall = { deferredPrompt: null, canPrompt: () => !!window.__texasInstall.deferredPrompt };
       window.addEventListener('beforeinstallprompt', (e) => {

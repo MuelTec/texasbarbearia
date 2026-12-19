@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Sun,
   CloudSun,
@@ -788,9 +789,9 @@ export default function AdminDashboard() {
           ))
         )}
         {hojeInfo.doDia.length > 8 && (
-          <a className="info-row__v" href="/admin/agenda" style={{ fontSize: 13 }}>
+          <Link className="info-row__v" to="/admin/agenda" style={{ fontSize: 13 }}>
             Ver todos na agenda →
-          </a>
+          </Link>
         )}
       </div>
 
@@ -1086,27 +1087,27 @@ export default function AdminDashboard() {
       <div className="card">
         <div className="info-row">
           <span className="info-row__k">Agenda do dia</span>
-          <a className="info-row__v" href="/admin/agenda">
+          <Link className="info-row__v" to="/admin/agenda">
             Abrir →
-          </a>
+          </Link>
         </div>
         <div className="info-row">
           <span className="info-row__k">Cadastrar serviços e valores</span>
-          <a className="info-row__v" href="/admin/servicos">
+          <Link className="info-row__v" to="/admin/servicos">
             Abrir →
-          </a>
+          </Link>
         </div>
         <div className="info-row">
           <span className="info-row__k">Criar/editar planos</span>
-          <a className="info-row__v" href="/admin/planos">
+          <Link className="info-row__v" to="/admin/planos">
             Abrir →
-          </a>
+          </Link>
         </div>
         <div className="info-row">
           <span className="info-row__k">Formas de pagamento + Pix</span>
-          <a className="info-row__v" href="/admin/pagamentos">
+          <Link className="info-row__v" to="/admin/pagamentos">
             Abrir →
-          </a>
+          </Link>
         </div>
       </div>
     </AdminShell>

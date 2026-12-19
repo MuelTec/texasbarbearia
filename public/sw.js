@@ -1,12 +1,15 @@
-/* Texas Barbearia — service worker (cache do shell + offline) */
-const CACHE = 'texas-v2';
+/* Texas Barbearia — service worker (cache do shell + offline)
+   Todos os caminhos são RELATIVOS ao próprio sw.js, então funciona tanto em
+   github.io/texasbarbearia/ quanto na raiz de texasbarbearia.com. */
+const CACHE = 'texas-v3';
+const BASE = new URL('./', self.location).href; // ex.: .../texasbarbearia/
 const SHELL = [
-  '/',
-  '/manifest.webmanifest',
-  '/logo.jpg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/favicon-32.png',
+  './',
+  './manifest.webmanifest',
+  './logo.jpg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/favicon-32.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -27,16 +30,16 @@ self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET') return;
 
-  // Navegações: rede primeiro, cai pro cache (offline)
+  // Navegações: rede primeiro, cai pro shell do app (offline)
   if (request.mode === 'navigate') {
     e.respondWith(
       fetch(request)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
+          caches.open(CACHE).then((c) => c.put(request, copy));
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(BASE))
     );
     return;
   }

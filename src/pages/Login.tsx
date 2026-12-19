@@ -1,5 +1,6 @@
 import { AppBar } from '../components/AppBar';
 import { useAuth } from '../lib/auth';
+import { asset } from '../lib/asset';
 
 export default function Login() {
   const { signInGoogle, demo, user, logout } = useAuth();
@@ -10,7 +11,7 @@ export default function Login() {
       <main className="container" style={{ paddingTop: 48 }}>
         <div className="card center">
           <img
-            src="/logo.jpg"
+            src={asset('logo.jpg')}
             alt=""
             width={72}
             height={72}

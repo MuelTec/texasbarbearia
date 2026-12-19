@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agendar • Texas Barbearia</title>
+    <script>
+      /* SPA no GitHub Pages (técnica spa-github-pages):
+         /texasbarbearia/admin/agenda não existe como arquivo → cai aqui →
+         redireciona pra /texasbarbearia/?/admin/agenda (o index.html existe) →
+         o script do index.html devolve a URL real pro React Router.
+         Funciona também na raiz do domínio próprio (sem /texasbarbearia). */
+      (function () {
+        var l = window.location;
+        var segs = l.pathname.split('/').filter(Boolean);
+        var keep = segs[0] === 'texasbarbearia' ? 1 : 0;
+        var base = keep ? '/' + segs[0] + '/' : '/';
+        var rest = segs.slice(keep).join('/');
+        var q = l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '';
+        l.replace(
+          l.origin + base + '?/' + rest.replace(/&/g, '~and~') + q + l.hash
+        );
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

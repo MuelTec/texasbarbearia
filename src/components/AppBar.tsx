@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { asset } from '../lib/asset';
 
 /**
  * Cabeçalho com logo + nome.
@@ -41,7 +42,7 @@ export function AppBar() {
     <header className="appbar" ref={ref}>
       <div className="appbar__inner">
         <Link to="/" className="brand">
-          <img src="/logo.jpg" alt="Texas Barbearia" />
+          <img src={asset('logo.jpg')} alt="Texas Barbearia" />
           <span className="brand__name">
             Texas
             <small>Barbearia</small>

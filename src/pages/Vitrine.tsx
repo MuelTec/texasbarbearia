@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { asset } from '../lib/asset';
 import { MapPin, CalendarDays, Star } from 'lucide-react';
 import { AppBar } from '../components/AppBar';
 import { Carrossel } from '../components/Carrossel';
@@ -16,7 +17,7 @@ export default function Vitrine() {
       <AppBar />
       <main className="container">
         <section className="hero">
-          <img className="hero__logo" src="/logo.jpg" alt="Logo Texas Barbearia" />
+          <img className="hero__logo" src={asset('logo.jpg')} alt="Logo Texas Barbearia" />
           <h1>Texas</h1>
           <p className="hero__tag">Excelência em estilo masculino</p>
           <div className="hero__meta">

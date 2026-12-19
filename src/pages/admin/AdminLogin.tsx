@@ -1,3 +1,5 @@
+import { asset } from '../../lib/asset';
+
 /** Tela de login do painel (aparece quando não há sessão admin) */
 export default function AdminLogin({ onSignIn }: { onSignIn: () => void }) {
   return (
@@ -7,7 +9,7 @@ export default function AdminLogin({ onSignIn }: { onSignIn: () => void }) {
     >
       <div className="card center" style={{ width: '100%', maxWidth: 380 }}>
         <img
-          src="/logo.jpg"
+          src={asset('logo.jpg')}
           alt=""
           width={64}
           height={64}
