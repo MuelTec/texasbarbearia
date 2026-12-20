@@ -3,15 +3,14 @@ import { asset } from '../lib/asset';
 import { MapPin, CalendarDays, Star } from 'lucide-react';
 import { AppBar } from '../components/AppBar';
 import { Carrossel } from '../components/Carrossel';
-
-const HORARIOS = [
-  ['Domingo', 'Fechado'],
-  ['Segunda', 'Fechado'],
-  ['Terça – Sábado', '09:00 – 12:00'],
-  ['', '14:00 – 20:00'],
-];
+import { useStore, DIAS } from '../lib/store';
+import { DEFAULT_HORARIOS } from '../lib/slots';
 
 export default function Vitrine() {
+  const [data] = useStore();
+  const cfg = data.config;
+  const horarios = cfg.horarios || DEFAULT_HORARIOS;
+
   return (
     <>
       <AppBar />
@@ -41,12 +40,18 @@ export default function Vitrine() {
 
         <h2 className="section-title">Horário de funcionamento</h2>
         <div className="card" style={{ paddingBlock: 6 }}>
-          {HORARIOS.map(([dia, hora], i) => (
-            <div className="info-row" key={i}>
-              <span className="info-row__k">{dia || 'Almoço'}</span>
-              <span className="info-row__v">{hora}</span>
-            </div>
-          ))}
+          {DIAS.map(([cod, label]) => {
+            const h = horarios[cod];
+            const texto = h.ativo
+              ? `${h.inicio} – ${h.fim} ${h.almocoInicio ? `(Almoço: ${h.almocoInicio} – ${h.almocoFim})` : ''}`
+              : 'Fechado';
+            return (
+              <div className="info-row" key={cod}>
+                <span className="info-row__k">{label}</span>
+                <span className="info-row__v" style={{ fontSize: 11 }}>{texto}</span>
+              </div>
+            );
+          })}
         </div>
 
         <h2 className="section-title">Onde estamos</h2>

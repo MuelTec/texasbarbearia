@@ -163,8 +163,8 @@ export default function Agendar() {
 
   // Calendário do mês
   const dias = useMemo(
-    () => mesDisponibilidades(mes.y, mes.m, dur, ocupados),
-    [mes, dur, ocupados]
+    () => mesDisponibilidades(mes.y, mes.m, dur, ocupados, data.config),
+    [mes, dur, ocupados, data.config]
   );
   const offset = primeiroDaSemana(mes.y, mes.m);
   const hoje = new Date();
@@ -174,14 +174,14 @@ export default function Agendar() {
 
   // Horários do dia selecionado
   const slots = useMemo(
-    () => (dataSel ? horariosDoDia(dataSel, dur, ocupados) : []),
-    [dataSel, dur, ocupados]
+    () => (dataSel ? horariosDoDia(dataSel, dur, ocupados, data.config) : []),
+    [dataSel, dur, ocupados, data.config]
   );
 
   // Passo 1: abrir já no primeiro dia disponível
   useEffect(() => {
     if (passo === 1 && !dataSel) {
-      const d = primeiroDiaDisponivel(dur, ocupados);
+      const d = primeiroDiaDisponivel(dur, ocupados, data.config);
       if (d) {
         setDataSel(d);
         setMes({ y: d.getFullYear(), m: d.getMonth() });

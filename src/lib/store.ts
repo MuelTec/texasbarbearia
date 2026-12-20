@@ -41,6 +41,14 @@ export interface FormaPagamento {
   obs: string;
 }
 
+export interface DiaHorario {
+  ativo: boolean;
+  inicio: string; // "09:00"
+  fim: string;    // "20:00"
+  almocoInicio?: string; // "12:00"
+  almocoFim?: string;    // "14:00"
+}
+
 export interface Config {
   janelaCancelamento: string; // opção da §5.5
   acaoCancelamento: string;   // opção da §5.5 (inclui estorno)
@@ -48,6 +56,8 @@ export interface Config {
   exigirPixPrevio: boolean;
   /** WhatsApp do profissional (aviso de novo agendamento) — com DDD */
   whatsProf?: string;
+  /** Horários de funcionamento personalizados por dia (dom..sab) */
+  horarios?: Record<string, DiaHorario>;
 }
 
 /** Chave Pix estática do salão (BR Code sai com o valor já preenchido) */
@@ -453,6 +463,15 @@ const DEFAULT: Data = {
     bufferMin: 0,                    // regra do cliente: abre pela duração
     exigirPixPrevio: false,
     whatsProf: '',                   // WhatsApp do profissional (aviso de agendamento)
+    horarios: {
+      dom: { ativo: false, inicio: '09:00', fim: '20:00' },
+      seg: { ativo: false, inicio: '09:00', fim: '20:00' },
+      ter: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+      qua: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+      qui: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+      sex: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+      sab: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+    },
   },
   pix: {
     chave: '',                       // admin cola a chave em Pagamentos

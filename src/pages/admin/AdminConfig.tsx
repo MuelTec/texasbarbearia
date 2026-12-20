@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { ShieldCheck, Trash2, UserPlus, Clock } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import { useStore } from '../../lib/store';
+import { useStore, DIAS, type DiaHorario } from '../../lib/store';
+import { DEFAULT_HORARIOS } from '../../lib/slots';
 import {
   adicionarAdmin,
   adminsDoEnv,
@@ -69,6 +70,17 @@ export default function AdminConfig() {
   };
 
   const fixos = adminsDoEnv(); // dono (do .env) — não sai pela UI
+
+  const atualizarDia = (cod: string, patch: Partial<DiaHorario>) => {
+    const atual = cfg.horarios?.[cod] ?? DEFAULT_HORARIOS[cod];
+    const novo = { ...atual, ...patch };
+    set({
+      horarios: {
+        ...cfg.horarios,
+        [cod]: novo,
+      },
+    });
+  };
 
   return (
     <AdminShell title="Configurações">
@@ -144,6 +156,67 @@ export default function AdminConfig() {
             pra mandar a mensagem nesse número.
           </p>
         </div>
+      </div>
+
+      <h2 className="section-title">
+        <Clock size={15} /> Horários
+      </h2>
+      <div className="card">
+        {DIAS.map(([cod, label]) => {
+          const h = cfg.horarios?.[cod] ?? DEFAULT_HORARIOS[cod];
+          return (
+            <div key={cod} style={{ marginBottom: 16 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={h.ativo}
+                  onChange={(e) => atualizarDia(cod, { ativo: e.target.checked })}
+                />
+                {label}
+              </label>
+              {h.ativo && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', marginTop: 10 }}>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 10 }}>Início</label>
+                    <input
+                      type="time"
+                      value={h.inicio}
+                      onChange={(e) => atualizarDia(cod, { inicio: e.target.value })}
+                      style={{ padding: '8px' }}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 10 }}>Fim</label>
+                    <input
+                      type="time"
+                      value={h.fim}
+                      onChange={(e) => atualizarDia(cod, { fim: e.target.value })}
+                      style={{ padding: '8px' }}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 10 }}>Almoço (Ini)</label>
+                    <input
+                      type="time"
+                      value={h.almocoInicio || '12:00'}
+                      onChange={(e) => atualizarDia(cod, { almocoInicio: e.target.value })}
+                      style={{ padding: '8px' }}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 10 }}>Almoço (Fim)</label>
+                    <input
+                      type="time"
+                      value={h.almocoFim || '14:00'}
+                      onChange={(e) => atualizarDia(cod, { almocoFim: e.target.value })}
+                      style={{ padding: '8px' }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <h2 className="section-title">

@@ -5,17 +5,60 @@
 //  • O próximo horário livre abre exatamente quando o anterior termina
 //  • Serviço precisa terminar até 20:00 · antecedência mínima de 1h
 
-import type { Agendamento } from './store';
+import type { Agendamento, Config, DiaHorario } from './store';
 
 /** Intervalo que bloqueia horário: o Agendamento completo ou o doc `slots` */
 export type Ocupacao = Pick<Agendamento, 'inicio' | 'fim' | 'status'>;
 
-export const JANELAS: [number, number][] = [
-  [9 * 60, 12 * 60], // manhã
-  [14 * 60, 20 * 60], // tarde
-];
+const CHAVES_DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 
-export const DIAS_ABERTO = [2, 3, 4, 5, 6]; // ter..sáb (0 = domingo)
+const pMin = (h: string) => {
+  const [hh, mm] = (h || '00:00').split(':').map(Number);
+  return (hh || 0) * 60 + (mm || 0);
+};
+
+export const DEFAULT_HORARIOS: Record<string, DiaHorario> = {
+  dom: { ativo: false, inicio: '09:00', fim: '20:00' },
+  seg: { ativo: false, inicio: '09:00', fim: '20:00' },
+  ter: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+  qua: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+  qui: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+  sex: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+  sab: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
+};
+
+/**
+ * Retorna as janelas livres do dia (ex.: [ [9*60, 12*60], [14*60, 20*60] ])
+ */
+export function getJanelasDoDia(data: Date, config?: Config): [number, number][] {
+  const chave = CHAVES_DIAS[data.getDay()];
+  const h = config?.horarios?.[chave] ?? DEFAULT_HORARIOS[chave];
+
+  if (!h || !h.ativo) return [];
+
+  const ini = pMin(h.inicio);
+  const fim = pMin(h.fim);
+
+  // Sem intervalo de almoço
+  if (!h.almocoInicio || !h.almocoFim) {
+    return [[ini, fim]];
+  }
+
+  const aIni = pMin(h.almocoInicio);
+  const aFim = pMin(h.almocoFim);
+
+  // Intervalo de almoço divide o dia em dois períodos
+  return [
+    [ini, aIni],
+    [aFim, fim],
+  ];
+}
+
+export function diaAberto(data: Date, config?: Config): boolean {
+  const chave = CHAVES_DIAS[data.getDay()];
+  const h = config?.horarios?.[chave] ?? DEFAULT_HORARIOS[chave];
+  return Boolean(h?.ativo);
+}
 const PASSO_GRADE = 30; // minutos — grade base de horários
 const ANTHERENCIA_MIN = 60; // 1 hora de antecedência
 
@@ -53,9 +96,13 @@ export function horariosDoDia(
   data: Date,
   duracaoMin: number,
   ags: Ocupacao[],
+  config?: Config, // <-- novo parâmetro
   agora = new Date()
 ): Slot[] {
-  if (!diaAberto(data)) return [];
+  if (!diaAberto(data, config)) return [];
+
+  const janelas = getJanelasDoDia(data, config);
+  if (!janelas.length) return [];
 
   // Atendimentos do dia (cancelados não bloqueiam)
   const ocup = ags
@@ -65,9 +112,10 @@ export function horariosDoDia(
 
   // Candidatos: início de cada janela + grade de 30min + fim de cada atendimento
   const cands = new Set<number>();
-  for (const [ini, fim] of JANELAS) {
+  for (const [ini, fim] of janelas) {
     for (let t = ini; t < fim; t += PASSO_GRADE) cands.add(t);
-    for (const [, af] of ocup) if (af > ini && af < fim) cands.add(af);
+    // Próximo horário abre quando o anterior acaba (se cair na janela)
+    for (const [, af] of ocup) if (af >= ini && af < fim) cands.add(af);
   }
 
   const isHoje = mesmoDia(data, agora);
@@ -77,8 +125,8 @@ export function horariosDoDia(
     .sort((a, b) => a - b)
     .map((t) => {
       const fimT = t + duracaoMin;
-      // cabe inteiro dentro de alguma janela (respeta almoço e fim às 20h)
-      const cabe = JANELAS.some(([ini, f]) => t >= ini && fimT <= f);
+      // cabe inteiro dentro de alguma janela (respeita almoço e fim do expediente)
+      const cabe = janelas.some(([ini, f]) => t >= ini && fimT <= f);
       // não colide com nenhum atendimento existente
       const livre = !ocup.some(([ai, af]) => t < af && fimT > ai);
       // não é passado (hoje: respeita antecedência de 1h)
@@ -91,8 +139,9 @@ export const diaTemHorario = (
   data: Date,
   duracaoMin: number,
   ags: Ocupacao[],
+  config?: Config,
   agora = new Date()
-) => horariosDoDia(data, duracaoMin, ags, agora).some((s) => s.disponivel);
+) => horariosDoDia(data, duracaoMin, ags, config, agora).some((s) => s.disponivel);
 
 export interface DiaMes {
   dia: number;
@@ -106,6 +155,7 @@ export function mesDisponibilidades(
   mes: number,
   duracaoMin: number,
   ags: Ocupacao[],
+  config?: Config,
   agora = new Date()
 ): DiaMes[] {
   const ultimo = new Date(ano, mes + 1, 0).getDate();
@@ -116,7 +166,7 @@ export function mesDisponibilidades(
     const futuro = data >= inicioHoje;
     out.push({
       dia: d,
-      disponivel: futuro && diaTemHorario(data, duracaoMin, ags, agora),
+      disponivel: futuro && diaTemHorario(data, duracaoMin, ags, config, agora),
       hoje: mesmoDia(data, agora),
     });
   }
@@ -127,11 +177,12 @@ export function mesDisponibilidades(
 export function primeiroDiaDisponivel(
   duracaoMin: number,
   ags: Ocupacao[],
+  config?: Config,
   agora = new Date()
 ): Date | null {
   for (let i = 0; i < 60; i++) {
     const d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
-    if (diaTemHorario(d, duracaoMin, ags, agora)) return d;
+    if (diaTemHorario(d, duracaoMin, ags, config, agora)) return d;
   }
   return null;
 }
