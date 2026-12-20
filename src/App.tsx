@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, NavLink } from 'react-router-dom';
 import { Scissors, CalendarDays, Ticket, Star, type LucideIcon } from 'lucide-react';
 import { useAuth } from './lib/auth';
+import { startSync } from './lib/sync';
 import { InstallButton } from './components/InstallButton';
 
 import Vitrine from './pages/Vitrine';
@@ -83,6 +85,11 @@ export default function App() {
   const { demo } = useAuth();
   const { pathname } = useLocation();
   const isAdmin = pathname.startsWith('/admin');
+
+  // Sincronização com o Firestore (idempotente; só roda com .env configurado)
+  useEffect(() => {
+    startSync();
+  }, []);
 
   return (
     <>

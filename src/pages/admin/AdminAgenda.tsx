@@ -8,6 +8,7 @@ import {
   Clock,
   Pencil,
   Plus,
+  Trash2,
   Wallet,
   X,
   Check,
@@ -116,12 +117,14 @@ function LinhaAgendamento({
   formas,
   onStatus,
   onEditar,
+  onExcluir,
 }: {
   a: Agendamento;
   assinaturas: Assinatura[];
   formas: FormaPagamento[];
   onStatus: (a: Agendamento, s: StatusAgendamento) => void;
   onEditar: (a: Agendamento) => void;
+  onExcluir: (a: Agendamento) => void;
 }) {
   const meta = metaStatus(a.status);
   const cli = STATUS_CLIENTE[statusCliente(a, assinaturas)];
@@ -200,6 +203,15 @@ function LinhaAgendamento({
           aria-label={`Editar ${a.nome}`}
         >
           <Pencil size={14} />
+        </button>
+
+        <button
+          className="cli-remove"
+          onClick={() => onExcluir(a)}
+          title="Excluir agendamento"
+          aria-label={`Excluir agendamento de ${a.nome}`}
+        >
+          <Trash2 size={14} />
         </button>
       </div>
     </div>
@@ -558,6 +570,19 @@ export default function AdminAgenda() {
       ),
     }));
 
+  // Excluir remove o agendamento e o sync apaga também o doc `slots` no
+  // Firestore (o diff local→remoto cobre admin). Confirmacao antes.
+  const excluirAgendamento = (a: Agendamento) => {
+    const ok = window.confirm(
+      `Excluir o agendamento de ${a.nome} (${hhmm(a.inicio)})? Esta ação não pode ser desfeita.`
+    );
+    if (!ok) return;
+    update((d) => ({
+      ...d,
+      agendamentos: d.agendamentos.filter((x) => x.id !== a.id),
+    }));
+  };
+
   const salvarForm = (p: Payload) => {
     update((d) => {
       const orig = form?.inicial;
@@ -681,6 +706,7 @@ export default function AdminAgenda() {
                   formas={formasPagamento}
                   onStatus={mudarStatus}
                   onEditar={(x) => setForm({ modo: 'editar', inicial: x })}
+                  onExcluir={excluirAgendamento}
                 />
               ))}
             </div>
@@ -809,6 +835,7 @@ export default function AdminAgenda() {
                   formas={formasPagamento}
                   onStatus={mudarStatus}
                   onEditar={(x) => setForm({ modo: 'editar', inicial: x })}
+                  onExcluir={excluirAgendamento}
                 />
               ))}
             </div>

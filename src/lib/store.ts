@@ -46,6 +46,8 @@ export interface Config {
   acaoCancelamento: string;   // opção da §5.5 (inclui estorno)
   bufferMin: number;          // 0 = horário abre pela duração pura
   exigirPixPrevio: boolean;
+  /** WhatsApp do profissional (aviso de novo agendamento) — com DDD */
+  whatsProf?: string;
 }
 
 /** Chave Pix estática do salão (BR Code sai com o valor já preenchido) */
@@ -117,6 +119,18 @@ export interface Assinatura {
   txid: string;
   status: 'pendente' | 'confirmado' | 'cancelado';
   criadoEm: string;
+}
+
+/**
+ * Ocupação resumida — docs `slots` do Firestore.
+ * É o que o visitante anônimo enxerga pra calcular disponibilidade
+ * (sem nome/telefone de ninguém). O painel continua com a lista completa.
+ */
+export interface Ocupado {
+  id: string;      // id do agendamento correspondente
+  inicio: string; // ISO
+  fim: string;     // ISO
+  status: StatusAgendamento;
 }
 
 /* ============================================================
@@ -274,7 +288,7 @@ export interface Caixa {
  */
 export const ENTRA_NO_CAIXA = (m: string) => m !== 'fiado';
 
-interface Data {
+export interface Data {
   servicos: Servico[];
   planos: Plano[];
   formasPagamento: FormaPagamento[];
@@ -286,6 +300,8 @@ interface Data {
   clientes: Cliente[];
   /** guia de caixa: abertura, saídas e histórico */
   caixa: Caixa;
+  /** ocupações vindas do Firestore (disponibilidade pública) */
+  slots: Ocupado[];
   /** marca que as migrações já rodaram (planos novo formato) */
   v3?: boolean;
   /** migração do caixa (suplementos/sangrias + formas do relatório) */
@@ -436,6 +452,7 @@ const DEFAULT: Data = {
     acaoCancelamento: 'estorno',     // estorno | manter | creditar | so-avisar
     bufferMin: 0,                    // regra do cliente: abre pela duração
     exigirPixPrevio: false,
+    whatsProf: '',                   // WhatsApp do profissional (aviso de agendamento)
   },
   pix: {
     chave: '',                       // admin cola a chave em Pagamentos
@@ -445,6 +462,7 @@ const DEFAULT: Data = {
   agendamentos: [],
   assinaturas: [],
   clientes: CLIENTES_SEED,
+  slots: [],
   caixa: {
     aberto: false,
     abertoEm: '',
@@ -531,6 +549,32 @@ function load(): Data {
 
 const listeners = new Set<() => void>();
 
+/**
+ * Hook do sync com o Firestore (src/lib/sync.ts).
+ * Recebe (prev, next) a cada escrita local pra calcular o diff e subir.
+ */
+let localHook: ((prev: Data, next: Data) => void) | null = null;
+
+export function setLocalChangeHook(fn: ((prev: Data, next: Data) => void) | null) {
+  localHook = fn;
+}
+
+/** Estado atual do store — para o sync ler fora do React */
+export const currentData = (): Data => data;
+
+/**
+ * Aplica campos atualizados a partir do Firestore (snapshot remoto).
+ * Só re-renderiza (e regrava o cache) se o conteúdo realmente mudou.
+ */
+export function applyRemotePatch(patch: Partial<Data>) {
+  const mudou = (Object.keys(patch) as (keyof Data)[]).some(
+    (k) => JSON.stringify(data[k]) !== JSON.stringify(patch[k])
+  );
+  if (!mudou) return;
+  data = { ...data, ...patch };
+  persist();
+}
+
 function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
@@ -546,8 +590,14 @@ function subscribe(l: () => void) {
 export function useStore(): [Data, (fn: (d: Data) => Data) => void] {
   const snapshot = useSyncExternalStore(subscribe, () => data);
   const update = (fn: (d: Data) => Data) => {
-    data = fn(snapshot);
+    // base = estado atual (não o snapshot da render — evita perder
+    // updates que acontecem no mesmo tick)
+    const prev = data;
+    const next = fn(prev);
+    if (next === prev) return;
+    data = next;
     persist();
+    localHook?.(prev, next);
   };
   return [snapshot, update];
 }

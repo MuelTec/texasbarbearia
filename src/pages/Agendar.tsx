@@ -12,11 +12,11 @@ import {
   fmtBRL,
   DIAS,
   uid,
-  statusCliente,
   STATUS_CLIENTE,
   type Agendamento,
-  type Assinatura,
+  type StatusCliente,
 } from '../lib/store';
+import { statusPlanoPub } from '../lib/plano-pub';
 import {
   horariosDoDia,
   mesDisponibilidades,
@@ -78,30 +78,49 @@ const IDS_VALIDOS = [
 /** operações internas — só o painel pode marcar */
 const SO_PAINEL = ['fiado', 'fiado_recebido'];
 
-/** Badge do status automático do cliente (Plano Ativo / Inadimplente / Normal) */
-function BadgeCliente({
-  whatsapp,
-  nome,
-  assinaturas,
-}: {
-  whatsapp: string;
-  nome: string;
-  assinaturas: Assinatura[];
-}) {
-  const st = STATUS_CLIENTE[statusCliente({ whatsapp, nome }, assinaturas)];
+/**
+ * Badge do status automático do cadastro (Plano Ativo / Inadimplente / Normal).
+ * Consulta `assinaturasPub` (hash SHA-256 do telefone/nome) — nenhum dado de
+ * assinante é exposto na página. Some enquanto não há chave válida.
+ */
+function LinhaCadastro({ whatsapp, nome }: { whatsapp: string; nome: string }) {
+  const [st, setSt] = useState<StatusCliente | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    // debounce: só consulta quando o digitador para
+    const t = window.setTimeout(() => {
+      void statusPlanoPub(nome, whatsapp).then((s) => {
+        if (vivo) setSt(s);
+      });
+    }, 350);
+    return () => {
+      vivo = false;
+      window.clearTimeout(t);
+    };
+  }, [nome, whatsapp]);
+
+  if (!st) return null;
+  const meta = STATUS_CLIENTE[st];
   return (
-    <span
-      className={`cli-st ${st.cls}`}
-      title="Status automático do cadastro"
-    >
-      {st.label}
-    </span>
+    <div className="ag-st-cli" style={{ margin: '-4px 0 14px' }}>
+      <span className="muted" style={{ fontSize: 12 }}>
+        Seu cadastro:
+      </span>
+      <span className={`cli-st ${meta.cls}`} title="Status automático do cadastro">
+        {meta.label}
+      </span>
+      <span className="muted" style={{ fontSize: 11 }}>
+        atualização automática
+      </span>
+    </div>
   );
 }
 
 export default function Agendar() {
   const { user } = useAuth();
-  const [{ servicos, agendamentos, config, formasPagamento, assinaturas }, update] = useStore();
+  const [{ servicos, agendamentos, config, formasPagamento, slots: ocupRemote }, update] =
+    useStore();
 
   const [passo, setPasso] = useState(0);
   const [servicoId, setServicoId] = useState<string | null>(null);
@@ -133,10 +152,19 @@ export default function Agendar() {
     }
   }, [user]);
 
+  // Disponibilidade = docs `slots` do Firestore (visão pública, sem nomes)
+  // + agendamentos locais ainda não confirmados pelo remoto (criação/offline).
+  // Assim um agendamento cancelado pelo painel é respeitado na hora (o slot
+  // remoto manda) e nada se perde enquanto o push não volta.
+  const ocupados = useMemo(() => {
+    const ack = new Set(ocupRemote.map((o) => o.id));
+    return [...ocupRemote, ...agendamentos.filter((a) => !ack.has(a.id))];
+  }, [agendamentos, ocupRemote]);
+
   // Calendário do mês
   const dias = useMemo(
-    () => mesDisponibilidades(mes.y, mes.m, dur, agendamentos),
-    [mes, dur, agendamentos]
+    () => mesDisponibilidades(mes.y, mes.m, dur, ocupados),
+    [mes, dur, ocupados]
   );
   const offset = primeiroDaSemana(mes.y, mes.m);
   const hoje = new Date();
@@ -146,14 +174,14 @@ export default function Agendar() {
 
   // Horários do dia selecionado
   const slots = useMemo(
-    () => (dataSel ? horariosDoDia(dataSel, dur, agendamentos) : []),
-    [dataSel, dur, agendamentos]
+    () => (dataSel ? horariosDoDia(dataSel, dur, ocupados) : []),
+    [dataSel, dur, ocupados]
   );
 
   // Passo 1: abrir já no primeiro dia disponível
   useEffect(() => {
     if (passo === 1 && !dataSel) {
-      const d = primeiroDiaDisponivel(dur, agendamentos);
+      const d = primeiroDiaDisponivel(dur, ocupados);
       if (d) {
         setDataSel(d);
         setMes({ y: d.getFullYear(), m: d.getMonth() });
@@ -495,19 +523,7 @@ export default function Agendar() {
             </div>
             {(nome.trim().length > 2 ||
               whats.replace(/\D/g, '').length >= 10) && (
-              <div className="ag-st-cli" style={{ margin: '-4px 0 14px' }}>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  Seu cadastro:
-                </span>
-                <BadgeCliente
-                  whatsapp={whats}
-                  nome={nome}
-                  assinaturas={assinaturas}
-                />
-                <span className="muted" style={{ fontSize: 11 }}>
-                  atualização automática
-                </span>
-              </div>
+              <LinhaCadastro whatsapp={whats} nome={nome} />
             )}
             <div className="field">
               <label>E-mail (opcional)</label>

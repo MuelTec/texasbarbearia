@@ -1,5 +1,13 @@
+import { useEffect, useState } from 'react';
+import { ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import { useStore } from '../../lib/store';
+import {
+  adicionarAdmin,
+  adminsDoEnv,
+  listarAdmins,
+  removerAdmin,
+} from '../../lib/admins';
 
 /** Opções da §5.5 — janela e ação de cancelamento (inclui estorno) */
 const JANELAS = [
@@ -24,6 +32,43 @@ export default function AdminConfig() {
   const cfg = data.config;
   const set = (patch: Partial<typeof cfg>) =>
     update((d) => ({ ...d, config: { ...d.config, ...patch } }));
+
+  /* ---------- administradores (coleção `admins` do Firestore) ---------- */
+  const [admins, setAdmins] = useState<string[]>([]);
+  const [novoAdmin, setNovoAdmin] = useState('');
+  const [msgAdmin, setMsgAdmin] = useState('');
+
+  const recarregarAdmins = () => {
+    listarAdmins()
+      .then(setAdmins)
+      .catch(() => setAdmins([]));
+  };
+  useEffect(recarregarAdmins, []);
+
+  const addAdmin = async () => {
+    setMsgAdmin('');
+    try {
+      await adicionarAdmin(novoAdmin);
+      setNovoAdmin('');
+      setMsgAdmin('Admin adicionado. Ele entra no painel no próximo login.');
+      recarregarAdmins();
+    } catch (e) {
+      setMsgAdmin(e instanceof Error ? e.message : 'Não foi possível adicionar.');
+    }
+  };
+
+  const rmAdmin = async (email: string) => {
+    if (!window.confirm(`Remover ${email} dos administradores?`)) return;
+    setMsgAdmin('');
+    try {
+      await removerAdmin(email);
+      recarregarAdmins();
+    } catch {
+      setMsgAdmin('Não foi possível remover.');
+    }
+  };
+
+  const fixos = adminsDoEnv(); // dono (do .env) — não sai pela UI
 
   return (
     <AdminShell title="Configurações">
@@ -82,6 +127,72 @@ export default function AdminConfig() {
           />{' '}
           Exigir Pix antes de confirmar (sinal)
         </label>
+      </div>
+
+      <h2 className="section-title">Avisos</h2>
+      <div className="card">
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label>WhatsApp do profissional (com DDD)</label>
+          <input
+            value={cfg.whatsProf ?? ''}
+            onChange={(e) => set({ whatsProf: e.target.value })}
+            placeholder="(99) 99999-9999"
+            inputMode="tel"
+          />
+          <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+            Quando chegar um agendamento novo, o painel avisa e mostra um botão
+            pra mandar a mensagem nesse número.
+          </p>
+        </div>
+      </div>
+
+      <h2 className="section-title">
+        <ShieldCheck size={15} /> Administradores
+      </h2>
+      <div className="card">
+        {fixos.map((e) => (
+          <div className="info-row" key={e}>
+            <span className="info-row__k">{e}</span>
+            <span className="info-row__v">dono (fixo)</span>
+          </div>
+        ))}
+        {admins
+          .filter((e) => !fixos.includes(e))
+          .map((e) => (
+            <div className="info-row" key={e}>
+              <span className="info-row__k">{e}</span>
+              <button
+                className="cli-remove"
+                onClick={() => rmAdmin(e)}
+                title="Remover admin"
+                aria-label={`Remover ${e} dos administradores`}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        <div className="field" style={{ marginBottom: 0, marginTop: 10 }}>
+          <label>Adicionar admin (e-mail Google)</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              value={novoAdmin}
+              onChange={(e) => setNovoAdmin(e.target.value)}
+              placeholder="email@gmail.com"
+              inputMode="email"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void addAdmin();
+              }}
+            />
+            <button className="btn btn--sm" onClick={() => void addAdmin()}>
+              <UserPlus size={14} /> Add
+            </button>
+          </div>
+          {msgAdmin && (
+            <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+              {msgAdmin}
+            </p>
+          )}
+        </div>
       </div>
 
       <h2 className="section-title">Identidade</h2>

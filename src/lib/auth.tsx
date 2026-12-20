@@ -15,6 +15,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider, firebaseReady } from './firebase';
+import { ehAdminEmail } from './admins';
 
 type Role = 'admin' | 'cliente' | null;
 
@@ -45,18 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
-      // Papel: custom claim (se existir) OU lista VITE_ADMIN_EMAILS do .env
-      // (sem Cloud Function não dá pra criar claim — a lista cobre o dono)
+      // Papel: claim `role` OU lista VITE_ADMIN_EMAILS (.env) OU
+      // coleção `admins` do Firestore (adicionada pelo painel)
       if (u) {
         const claims = (await u.getIdTokenResult()).claims;
         const claimRole = claims['role'] as string | undefined;
-        const allow = String(import.meta.env.VITE_ADMIN_EMAILS ?? '')
-          .split(',')
-          .map((s: string) => s.trim().toLowerCase())
-          .filter(Boolean);
-        const isAdmin =
-          claimRole === 'admin' ||
-          (!!u.email && allow.includes(u.email.toLowerCase()));
+        const isAdmin = claimRole === 'admin' || (await ehAdminEmail(u.email));
         setRole(isAdmin ? 'admin' : 'cliente');
       } else {
         setRole(null);

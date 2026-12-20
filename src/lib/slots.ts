@@ -7,6 +7,9 @@
 
 import type { Agendamento } from './store';
 
+/** Intervalo que bloqueia horário: o Agendamento completo ou o doc `slots` */
+export type Ocupacao = Pick<Agendamento, 'inicio' | 'fim' | 'status'>;
+
 export const JANELAS: [number, number][] = [
   [9 * 60, 12 * 60], // manhã
   [14 * 60, 20 * 60], // tarde
@@ -49,7 +52,7 @@ export interface Slot {
 export function horariosDoDia(
   data: Date,
   duracaoMin: number,
-  ags: Agendamento[],
+  ags: Ocupacao[],
   agora = new Date()
 ): Slot[] {
   if (!diaAberto(data)) return [];
@@ -87,7 +90,7 @@ export function horariosDoDia(
 export const diaTemHorario = (
   data: Date,
   duracaoMin: number,
-  ags: Agendamento[],
+  ags: Ocupacao[],
   agora = new Date()
 ) => horariosDoDia(data, duracaoMin, ags, agora).some((s) => s.disponivel);
 
@@ -102,7 +105,7 @@ export function mesDisponibilidades(
   ano: number,
   mes: number,
   duracaoMin: number,
-  ags: Agendamento[],
+  ags: Ocupacao[],
   agora = new Date()
 ): DiaMes[] {
   const ultimo = new Date(ano, mes + 1, 0).getDate();
@@ -123,7 +126,7 @@ export function mesDisponibilidades(
 /** Primeiro dia disponível a partir de hoje (auto-seleção) */
 export function primeiroDiaDisponivel(
   duracaoMin: number,
-  ags: Agendamento[],
+  ags: Ocupacao[],
   agora = new Date()
 ): Date | null {
   for (let i = 0; i < 60; i++) {

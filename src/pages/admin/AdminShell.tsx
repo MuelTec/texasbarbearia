@@ -9,10 +9,20 @@ import {
   Star,
   CreditCard,
   Settings,
+  MessageCircle,
+  Bell,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { asset } from '../../lib/asset';
+import { useStore } from '../../lib/store';
+import {
+  aoChegarAgendamento,
+  zapLink,
+  quando,
+  type AvisoAgendamento,
+} from '../../lib/notify';
 
 const TABS: { to: string; label: string; end?: boolean; ico: LucideIcon }[] = [
   { to: '/admin', label: 'Dashboard', end: true, ico: LayoutDashboard },
@@ -42,6 +52,31 @@ export function AdminShell({
   const nav = useNavigate();
   const sideRef = useRef<HTMLElement>(null);
   const [aberto, setAberto] = useState(false);
+  const [data] = useStore();
+
+  /* ---------- avisos de novo agendamento ---------- */
+  const [avisos, setAvisos] = useState<AvisoAgendamento[]>([]);
+
+  useEffect(() => {
+    // permissão pra notificação do navegador (1 vez; se negar, o toast cobre)
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+    const off = aoChegarAgendamento((a) => {
+      setAvisos((v) => [...v.filter((x) => x.id !== a.id), a]);
+      // some sozinho depois de 30s
+      window.setTimeout(() => {
+        setAvisos((v) => v.filter((x) => x.id !== a.id));
+      }, 30_000);
+    });
+    return off;
+  }, []);
+
+  const fecharAviso = (id: string) =>
+    setAvisos((v) => v.filter((x) => x.id !== id));
+
+  const msgZap = (a: AvisoAgendamento) =>
+    `Olá! Novo agendamento na Texas Barbearia: ${a.nome} — ${a.servicoNome} em ${quando(a.inicio)}.`;
 
   /* ---------- efeito Reveal ---------- */
   useEffect(() => {
@@ -148,6 +183,56 @@ export function AdminShell({
 
         {children}
       </div>
+
+      {/* ---- Aviso de novo agendamento (canto inferior) ---- */}
+      {avisos.length > 0 && (
+        <div className="aviso-stack" role="status" aria-live="polite">
+          {avisos.map((a) => {
+            const zap = zapLink(data.config.whatsProf, msgZap(a));
+            return (
+              <div className="aviso" key={a.id}>
+                <span className="aviso__ico">
+                  <Bell size={16} />
+                </span>
+                <div className="aviso__corpo">
+                  <b>Novo agendamento</b>
+                  <span>
+                    {a.nome} · {a.servicoNome} · {quando(a.inicio)}
+                  </span>
+                  <div className="aviso__acoes">
+                    {zap && (
+                      <a
+                        className="btn btn--sm"
+                        href={zap}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <MessageCircle size={14} /> Avisar no WhatsApp
+                      </a>
+                    )}
+                    <button
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => {
+                        fecharAviso(a.id);
+                        nav('/admin/agenda');
+                      }}
+                    >
+                      Ver agenda
+                    </button>
+                  </div>
+                </div>
+                <button
+                  className="aviso__x"
+                  onClick={() => fecharAviso(a.id)}
+                  aria-label="Fechar aviso"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

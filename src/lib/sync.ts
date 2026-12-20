@@ -1,0 +1,467 @@
+// Sincronização Firestore ↔ store.
+//
+// O localStorage continua sendo o cache local (leitura instantânea, app
+// funciona offline); o Firestore é a fonte compartilhada entre aparelhos.
+//
+// Regras do desenho:
+//  · cada campo do store mapeia pra uma coleção (ou doc) do Firestore
+//  · escrita local  → diff (prev vs next) → push, com permissão:
+//      admin  → sobe/altera/apaga tudo
+//      público → só CRIA agendamento e assinatura (nunca altera/apaga)
+//  · snapshot remoto → applyRemotePatch (o remoto vence em conflito)
+//  · o visitante anônimo lê catálogo + `slots` (ocupação sem nomes);
+//    `agendamentos`, `assinaturas`, `clientes` e `caixa` são só do admin
+//  · assinaturas publicam também `assinaturasPub` (hash SHA-256 de
+//    telefone/nome) — é o que alimenta o badge "Plano Ativo" sem vazar PII
+import {
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+  setDoc,
+  writeBatch,
+  type QuerySnapshot,
+} from 'firebase/firestore';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { db, auth, firebaseReady } from './firebase';
+import {
+  applyRemotePatch,
+  currentData,
+  setLocalChangeHook,
+  venceAssinatura,
+  type Agendamento,
+  type Assinatura,
+  type Data,
+} from './store';
+import { hashChave } from './plano-pub';
+import { avisarNovoAgendamento } from './notify';
+import { ehAdminEmail } from './admins';
+
+/* ============================================================
+   Alvos de sincronização
+   ============================================================ */
+
+type CampoArray =
+  | 'servicos'
+  | 'planos'
+  | 'formasPagamento'
+  | 'slots'
+  | 'agendamentos'
+  | 'assinaturas'
+  | 'clientes';
+
+interface Alvo {
+  campo: CampoArray;
+  /** nome da coleção no Firestore */
+  nome: string;
+  /** assinar (ouvir) só com papel admin — dado sensível */
+  adminOnly: boolean;
+  /** admin pode popular quando o remoto está vazio */
+  seed: boolean;
+}
+
+const COLECOES: Alvo[] = [
+  { campo: 'servicos', nome: 'servicos', adminOnly: false, seed: true },
+  { campo: 'planos', nome: 'planos', adminOnly: false, seed: true },
+  { campo: 'formasPagamento', nome: 'formasPagamento', adminOnly: false, seed: true },
+  // slots é derivado de agendamentos (mesmos docs, visão resumida) — não tem seed próprio
+  { campo: 'slots', nome: 'slots', adminOnly: false, seed: false },
+  { campo: 'agendamentos', nome: 'agendamentos', adminOnly: true, seed: true },
+  { campo: 'assinaturas', nome: 'assinaturas', adminOnly: true, seed: true },
+  { campo: 'clientes', nome: 'clientes', adminOnly: true, seed: true },
+];
+
+type DocNome = 'config' | 'caixa';
+
+/* ============================================================
+   Estado do sync
+   ============================================================ */
+
+let iniciado = false;
+let isAdmin = false;
+let unsubsAdmin: Array<() => void> = [];
+
+/** alvos cujo primeiro snapshot já chegou */
+const visto = new Set<string>();
+/** alvos cujo snapshot (mais recente) veio vazio */
+const remotoVazio = new Set<string>();
+/** ids já existentes no remoto (por coleção) — base do seed aditivo */
+const remotoIds = new Map<string, Set<string>>();
+/** docs `meta/*` que existem no remoto */
+const remotoExiste = new Map<string, boolean>();
+
+/* ============================================================
+   Utilidades
+   ============================================================ */
+
+/** clona via JSON: remove `undefined` (Firestore rejeita) e normaliza */
+const paraDoc = (x: unknown) => JSON.parse(JSON.stringify(x));
+
+const slotDe = (a: Pick<Agendamento, 'id' | 'inicio' | 'fim' | 'status'>) => ({
+  id: a.id,
+  inicio: a.inicio,
+  fim: a.fim,
+  status: a.status,
+});
+
+/** mantém a ordem local (CSV/catálogo) e põe itens novos do remoto no fim */
+function reordenar<T extends { id: string }>(local: T[], remoto: T[]): T[] {
+  const pos = new Map(local.map((x, i) => [x.id, i]));
+  return [...remoto].sort((a, b) => {
+    const pa = pos.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+    const pb = pos.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+    return pa - pb || a.id.localeCompare(b.id);
+  });
+}
+
+/** grava em lotes de 400 operações (limite do Firestore por batch) */
+async function gravarLote(
+  sets: Array<[string, unknown]>,
+  dels: string[]
+): Promise<void> {
+  if (!db) return;
+  const ops: Array<{ set?: [string, unknown]; del?: string }> = [
+    ...sets.map((s) => ({ set: s })),
+    ...dels.map((p) => ({ del: p })),
+  ];
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(db);
+    for (const op of ops.slice(i, i + 400)) {
+      if (op.set) b.set(doc(db, op.set[0]), op.set[1] as object);
+      else if (op.del) b.delete(doc(db, op.del));
+    }
+    try {
+      await b.commit();
+    } catch (e) {
+      console.error('[sync] falha ao gravar no Firestore:', e);
+    }
+  }
+}
+
+/** é admin? claim `role` OU .env OU coleção `admins` (mesma regra do auth.tsx) */
+async function ehAdmin(u: User | null): Promise<boolean> {
+  if (!u) return false;
+  try {
+    const claims = (await u.getIdTokenResult()).claims;
+    if (claims['role'] === 'admin') return true;
+  } catch {}
+  return ehAdminEmail(u.email);
+}
+
+/* ============================================================
+   Remoto → local
+   ============================================================ */
+
+function aplicarRemoto(alvo: Alvo, snap: QuerySnapshot, primeiraVez: boolean): void {
+  const remoto = snap.docs.map((d) => d.data() as { id: string });
+  const local = (currentData()[alvo.campo] as { id: string }[]) ?? [];
+
+  // Agendamento que chegou do remoto e NÃO existia localmente = criado em
+  // outro aparelho/pelo site → avisa o admin (notificação + toast + WhatsApp).
+  // Na 1ª carga não avisa (seria um "novo" pra cada agendamento já salvo)
+  // e o eco da própria criação local também não conta (tava no `local`).
+  if (alvo.campo === 'agendamentos' && !primeiraVez) {
+    const locais = new Set(local.map((x) => x.id));
+    for (const d of snap.docs) {
+      if (locais.has(d.id)) continue;
+      const x = d.data() as Agendamento;
+      avisarNovoAgendamento({
+        id: d.id,
+        nome: x.nome ?? 'Cliente',
+        servicoNome: x.servicoNome ?? 'Serviço',
+        inicio: x.inicio ?? '',
+      });
+    }
+  }
+
+  const ordenado = reordenar(local, remoto);
+  applyRemotePatch({ [alvo.campo]: ordenado } as Partial<Data>);
+
+  // admin recebeu assinaturas → republica a visão pública com hash
+  if (isAdmin && alvo.campo === 'assinaturas') {
+    void publicarAssinaturas(ordenado as Assinatura[]);
+  }
+}
+
+/* ============================================================
+   Local → remoto: seed aditivo
+   ============================================================ */
+
+/**
+ * Sobe pro remoto os itens locais que ainda não existem lá.
+ * Idempotente: itens já presentes (por id) são ignorados — por isso é
+ * seguro rodar no primeiro snapshot e de novo a cada mudança local
+ * (cobre falha de rede na primeira tentativa).
+ */
+function empurrarLocais(alvo: Alvo): void {
+  if (!isAdmin || !alvo.seed || !db) return;
+  const idsRemoto = remotoIds.get(alvo.nome) ?? new Set<string>();
+  const local = (currentData()[alvo.campo] as Array<{ id: string }>) ?? [];
+  const sets: Array<[string, unknown]> = [];
+  for (const x of local) {
+    if (idsRemoto.has(x.id)) continue;
+    sets.push([`${alvo.nome}/${x.id}`, paraDoc(x)]);
+    if (alvo.campo === 'agendamentos') {
+      sets.push([`slots/${x.id}`, paraDoc(slotDe(x as Agendamento))]);
+    }
+  }
+  if (sets.length) void gravarLote(sets, []);
+}
+
+function semearDoc(nome: DocNome): void {
+  if (!isAdmin || !db) return;
+  const d = currentData();
+  const chave = `meta/${nome}`;
+  const tentar = async () => {
+    try {
+      if (nome === 'config') {
+        await setDoc(doc(db!, 'meta', 'config'), {
+          config: paraDoc(d.config),
+          pix: paraDoc(d.pix),
+        });
+      } else {
+        await setDoc(doc(db!, 'meta', 'caixa'), paraDoc(d.caixa));
+      }
+    } catch (e) {
+      console.error(`[sync] falha ao semear ${chave}:`, e);
+    }
+  };
+  void tentar();
+}
+
+/** roda quando o papel vira admin: completa o que faltou subir */
+function tentarSemearPendentes(): void {
+  for (const alvo of COLECOES) empurrarLocais(alvo);
+  for (const n of ['config', 'caixa'] as const) {
+    if (remotoExiste.get(`meta/${n}`) === false) semearDoc(n);
+  }
+}
+
+/* ============================================================
+   Assinaturas → visão pública com hash (assinaturasPub)
+   ============================================================ */
+
+async function publicarAssinaturas(assinaturas: Assinatura[]): Promise<void> {
+  if (!db || !isAdmin) return;
+
+  // agrega por hash: 'confirmado' vigente > 'confirmado' vencido > pendente
+  const mapa = new Map<string, { status: string; vence: number | null }>();
+  for (const a of assinaturas) {
+    if (a.status === 'cancelado') continue;
+    const vence = a.status === 'confirmado' ? venceAssinatura(a.criadoEm) : null;
+    const tel = (a.whatsapp ?? '').replace(/\D/g, '');
+    const nm = (a.nome ?? '').trim().toLowerCase();
+    const chaves: string[] = [];
+    if (tel.length >= 10) {
+      const h = await hashChave('tel', tel);
+      if (h) chaves.push(h);
+    }
+    if (nm.length >= 3) {
+      const h = await hashChave('nome', nm);
+      if (h) chaves.push(h);
+    }
+    for (const h of chaves) {
+      const atual = mapa.get(h);
+      const melhor =
+        !atual ||
+        (a.status === 'confirmado' &&
+          (atual.status !== 'confirmado' || (vence ?? 0) > (atual.vence ?? 0)));
+      if (melhor) mapa.set(h, { status: a.status, vence });
+    }
+  }
+
+  // apaga órfãos (assinatura removida/cancelada desde a última publicação)
+  let conhecidos = new Set<string>();
+  try {
+    const snap = await getDocs(collection(db, 'assinaturasPub'));
+    conhecidos = new Set(snap.docs.map((d) => d.id));
+  } catch {}
+
+  const sets: Array<[string, unknown]> = [];
+  const dels: string[] = [];
+  const agora = new Date().toISOString();
+  for (const [id, v] of mapa) {
+    sets.push([`assinaturasPub/${id}`, { ...v, atualizadoEm: agora }]);
+  }
+  for (const id of conhecidos) if (!mapa.has(id)) dels.push(`assinaturasPub/${id}`);
+  if (sets.length || dels.length) await gravarLote(sets, dels);
+}
+
+/* ============================================================
+   Escrita local → diff → push
+   ============================================================ */
+
+async function aoMudarLocal(prev: Data, next: Data): Promise<void> {
+  if (!firebaseReady || !db) return;
+
+  for (const alvo of COLECOES) {
+    const antes = (prev[alvo.campo] ?? []) as Array<{ id: string }>;
+    const depois = (next[alvo.campo] ?? []) as Array<{ id: string }>;
+    if (antes === depois) continue;
+
+    const mapaA = new Map(antes.map((x) => [x.id, x]));
+    const mapaD = new Map(depois.map((x) => [x.id, x]));
+    const sets: Array<[string, unknown]> = [];
+    const dels: string[] = [];
+
+    for (const x of depois) {
+      const a = mapaA.get(x.id);
+      if (a && JSON.stringify(a) === JSON.stringify(x)) continue;
+      // público só pode CRIAR agendamento/assinatura (regras do Firestore)
+      const publicoCria =
+        !isAdmin &&
+        a === undefined &&
+        (alvo.campo === 'agendamentos' || alvo.campo === 'assinaturas');
+      if (!isAdmin && !publicoCria) continue;
+      sets.push([`${alvo.nome}/${x.id}`, paraDoc(x)]);
+      if (alvo.campo === 'agendamentos') {
+        sets.push([`slots/${x.id}`, paraDoc(slotDe(x as Agendamento))]);
+      }
+    }
+
+    for (const a of antes) {
+      if (mapaD.has(a.id) || !isAdmin) continue; // visitante nunca apaga
+      dels.push(`${alvo.nome}/${a.id}`);
+      if (alvo.campo === 'agendamentos') dels.push(`slots/${a.id}`);
+    }
+
+    if (sets.length || dels.length) await gravarLote(sets, dels);
+
+    if (isAdmin && alvo.campo === 'assinaturas') {
+      await publicarAssinaturas(depois as Assinatura[]);
+    }
+  }
+
+  if (!isAdmin) return;
+
+  // seed aditivo: recupera o que ainda não subiu (1ª tentativa falhou, etc.)
+  for (const alvo of COLECOES) {
+    if (alvo.seed && remotoVazio.has(alvo.nome)) empurrarLocais(alvo);
+  }
+
+  // docs de configuração e caixa (comparação por conteúdo).
+  // Só mexe depois que o1º snapshot chegou (remotoExiste definido) —
+  // evita um aparelho novo sobrescrever a config remota com o seed local.
+  const vistoConfig = remotoExiste.get('meta/config');
+  const cfgIgual =
+    JSON.stringify([prev.config, prev.pix]) === JSON.stringify([next.config, next.pix]);
+  if (vistoConfig !== undefined && (!vistoConfig || !cfgIgual)) {
+    try {
+      await setDoc(doc(db, 'meta', 'config'), {
+        config: paraDoc(next.config),
+        pix: paraDoc(next.pix),
+      });
+    } catch (e) {
+      console.error('[sync] falha ao gravar meta/config:', e);
+    }
+  }
+  const vistoCaixa = remotoExiste.get('meta/caixa');
+  const caixaIgual = JSON.stringify(prev.caixa) === JSON.stringify(next.caixa);
+  if (vistoCaixa !== undefined && (!vistoCaixa || !caixaIgual)) {
+    try {
+      await setDoc(doc(db, 'meta', 'caixa'), paraDoc(next.caixa));
+    } catch (e) {
+      console.error('[sync] falha ao gravar meta/caixa:', e);
+    }
+  }
+}
+
+/* ============================================================
+   Assinaturas de coleção e docs
+   ============================================================ */
+
+function assinarColecao(alvo: Alvo): () => void {
+  if (!db) return () => {};
+  return onSnapshot(
+    collection(db, alvo.nome),
+    (snap) => {
+      // bookkeeping ANTES de qualquer push: empurrarLocais usa estes ids
+      remotoIds.set(
+        alvo.nome,
+        new Set(snap.docs.map((d) => d.id))
+      );
+      const primeiraVez = !visto.has(alvo.nome);
+      visto.add(alvo.nome);
+
+      if (snap.empty) {
+        // remoto vazio: mantém os dados locais na tela e tenta subir
+        // (o admin popula; o visitante nunca semeia)
+        remotoVazio.add(alvo.nome);
+        if (isAdmin && alvo.seed) empurrarLocais(alvo);
+        return;
+      }
+      remotoVazio.delete(alvo.nome);
+      if (primeiraVez && isAdmin && alvo.seed) empurrarLocais(alvo);
+      aplicarRemoto(alvo, snap, primeiraVez);
+    },
+    (err) => console.warn(`[sync] listener "${alvo.nome}":`, err.message)
+  );
+}
+
+function assinarDoc(nome: DocNome): () => void {
+  if (!db) return () => {};
+  const chave = `meta/${nome}`;
+  return onSnapshot(
+    doc(db, 'meta', nome),
+    (snap) => {
+      const primeiraVez = !visto.has(chave);
+      visto.add(chave);
+      remotoExiste.set(chave, snap.exists());
+      if (!snap.exists()) {
+        // remoto sem o doc → admin publica o local (seed)
+        if (primeiraVez && isAdmin) semearDoc(nome);
+        return;
+      }
+      const d = snap.data()!;
+      const patch: Partial<Data> = {};
+      if (nome === 'config') {
+        if (d.config) patch.config = d.config;
+        if (d.pix) patch.pix = d.pix;
+      } else if (d.caixa) {
+        patch.caixa = d.caixa;
+      }
+      applyRemotePatch(patch);
+    },
+    (err) => console.warn(`[sync] listener "${chave}":`, err.message)
+  );
+}
+
+/* ============================================================
+   Bootstrap
+   ============================================================ */
+
+/** Chame uma vez (App). Idempotente. */
+export function startSync(): void {
+  if (iniciado || !firebaseReady || !db || !auth) return;
+  iniciado = true;
+  setLocalChangeHook(aoMudarLocal);
+
+  // Espera o1º resultado do auth (identidade persistida) antes de assinar:
+  // assim o primeiro snapshot já sabe se pode semear como admin.
+  onAuthStateChanged(auth, async (u) => {
+    const novo = await ehAdmin(u);
+    if (!visto.has('__auth__')) {
+      visto.add('__auth__');
+      isAdmin = novo;
+      for (const alvo of COLECOES) {
+        if (!alvo.adminOnly || isAdmin) assinarColecao(alvo);
+      }
+      assinarDoc('config');
+      if (isAdmin) unsubsAdmin.push(assinarDoc('caixa'));
+      return;
+    }
+    if (novo === isAdmin) return;
+    isAdmin = novo;
+    if (novo) {
+      for (const alvo of COLECOES) {
+        if (alvo.adminOnly) unsubsAdmin.push(assinarColecao(alvo));
+      }
+      unsubsAdmin.push(assinarDoc('caixa'));
+      tentarSemearPendentes();
+    } else {
+      // saiu do painel: para de ouvir os dados sensíveis
+      unsubsAdmin.forEach((f) => f());
+      unsubsAdmin = [];
+    }
+  });
+}

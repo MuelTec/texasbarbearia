@@ -848,3 +848,66 @@ FASE 4 — Retenção (semana 6)
 - Admin do painel: claim `role` OU lista `VITE_ADMIN_EMAILS` no `.env`
   (sem Cloud Function não existe custom claim)
 - Testado ponta a ponta: login Google + `/admin` liberado, local e no ar
+
+---
+
+## 16. SINCRONIZAÇÃO FIREBASE + 4 ALTERAÇÕES (19/12/2026)
+
+### Arquitetura de sync (`src/lib/sync.ts`)
+
+**Design:** localStorage continua sendo cache de leitura (instantâneo, offline);
+**Firestore é a fonte compartilhada** entre aparelhos.
+
+- Cada campo do store mapeia pra uma coleção: `servicos`, `planos`,
+  `formasPagamento`, `slots`, `agendamentos`, `assinaturas`, `clientes`;
+  config+pix → doc `meta/config`; caixa → doc `meta/caixa`
+- **Escrita local → diff (prev vs next) → push** em lotes de 400:
+  admin sobe/altera/**apaga** tudo; visitante só **CRIA** `agendamentos`/`assinaturas`
+- **Snapshot remoto → `applyRemotePatch`** (o remoto vence em conflito),
+  `reordenar()` preserva a ordem local e joga itens novos do remoto no fim
+- **Seed aditivo**: no 1º snapshot o admin sobe o que ainda não existe lá
+  (idempotente — cobre falha de rede na 1ª tentativa)
+- **Privacidade:** o visitante lê catálogo + `slots` (ocupação sem nomes);
+  badge de plano via `assinaturasPub` = SHA-256 de tel/nome (sem PII)
+- Ocupação no Agendar = `slots` remoto + agendamentos locais ainda não ack'd
+
+### Regras do Firestore (publicadas no console)
+
+- `isAdmin()` = claim `role` **OU** e-mail do dono hardcoded **OU**
+  **`exists(admins/{email em minúsculas})`** — é o que permite multi-admin
+  sem Cloud Function (regra não lê `.env`)
+- Coleção `admins`: logado lê o **próprio doc** (é como o app descobre o
+  papel), listar/escrever só admin; doc id = e-mail em minúsculas
+- Visitante: create só de `agendamentos` (validação `ehNovoAgendamento`:
+  status pendente, chaves `hasOnly`, limites de tamanho) e `slots` (4 campos)
+- Tudo o resto: admin only
+
+### As 4 alterações pedidas
+
+1. **Mais uma conta admin** — painel → **Config → Administradores**:
+   input de e-mail + botão Add (cria doc em `admins`), remove com 🗑.
+   O dono (`.env`) aparece como "dono (fixo)" e não sai pela UI.
+   `auth.tsx`/`sync.ts` passam por `ehAdminEmail()` (claim → .env → Firestore).
+   *Testado:* add `teste.admin@gmail.com` → doc no Firestore → removido ✅
+2. **"Painel" só pra admin** — `AppBar` condiciona o link a
+   `demo || role === 'admin'` (visitante e cliente logado não veem).
+   *Testado:* visitante sem o link ✅
+3. **Excluir agendamento pelo admin** — botão 🗑 em `LinhaAgendamento`
+   (Hoje + detalhe do Mês) com `confirm()`; o diff apaga
+   `agendamentos/{id}` **e** `slots/{id}` no Firestore.
+   *Testado 2×:* UI limpa + coleção `agendamentos` vazia no console ✅
+4. **Aviso de novo agendamento** — `lib/notify.ts`:
+   - o sync detecta doc remoto novo que não existia localmente
+     (1ª carga e eco da própria criação não contam) e dispara
+     `avisarNovoAgendamento()`
+   - **notificação do navegador** (Notification API, pede permissão ao abrir
+     o painel) + **toast in-app** no canto do painel (some em 30s)
+   - toast tem **"Avisar no WhatsApp"** → `wa.me/55{whatsProf}` com mensagem
+     pronta (nome, serviço, data/hora) — nº em **Config → Avisos**
+   - *Testado:* booking do site em outra aba → toast "Novo agendamento ·
+     Cliente Notificação · Corte · 23/12/2026 14:00" + link wa.me correto ✅
+   - `whatsProf` persistido em `meta/config` ✅
+
+**Limitação (sem backend):** o WhatsApp não é *enviado* em silêncio — o
+`wa.me` abre a conversa com a mensagem pronta e o admin toca em enviar.
+Push automático de verdade exigiria WhatsApp Business API ou Cloud Function.

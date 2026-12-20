@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { asset } from '../lib/asset';
+import { useAuth } from '../lib/auth';
 
 /**
  * Cabeçalho com logo + nome.
@@ -10,6 +11,9 @@ import { asset } from '../lib/asset';
  */
 export function AppBar() {
   const ref = useRef<HTMLElement>(null);
+  const { role, demo } = useAuth();
+  // Só admin vê a entrada do painel (no modo demo, libera pra poder testar)
+  const verPainel = demo || role === 'admin';
 
   useEffect(() => {
     const el = ref.current;
@@ -48,9 +52,11 @@ export function AppBar() {
             <small>Barbearia</small>
           </span>
         </Link>
-        <Link to="/admin" className="btn btn--ghost btn--sm">
-          Painel
-        </Link>
+        {verPainel && (
+          <Link to="/admin" className="btn btn--ghost btn--sm">
+            Painel
+          </Link>
+        )}
       </div>
     </header>
   );
