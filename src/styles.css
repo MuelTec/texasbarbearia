@@ -499,7 +499,22 @@ button { font-family: inherit; }
 /* ---------- Painel: menu lateral (sempre visível) ---------- */
 .admin-layout { display: flex; align-items: flex-start; }
 /* o topo de celular não faz sentido com o menu na lateral */
-.admin-layout > .appbar { display: none; }
+@media (max-width: 768px) {
+  /* Em telas mobile, o painel admin mostra a appbar no topo */
+  #admin-mobile-top { display: block !important; }
+  .admin-layout > .container { margin-left: 0; padding-top: 16px; }
+
+  /* Sidebar vira gaveta (drawer) */
+  .admin-side {
+    left: -100%;
+    transition: left 0.3s ease;
+  }
+  .admin-side.is-open {
+    left: 0;
+    width: 244px;
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.5);
+  }
+}
 .admin-layout .admin-nav,
 .admin-layout .admin-mail { display: none; }
 .admin-side {
