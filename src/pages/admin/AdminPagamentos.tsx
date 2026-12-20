@@ -121,12 +121,6 @@ export default function AdminPagamentos() {
             assinaturas: d.assinaturas.map((a) =>
               a.id === id ? { ...a, status: 'confirmado' as const } : a
             ),
-            planos: d.planos.map((p) => {
-              const a = d.assinaturas.find((x) => x.id === id);
-              return a && p.id === a.planoId
-                ? { ...p, assinantes: p.assinantes + 1 }
-                : p;
-            }),
           }));
         const recusarAss = (id: string) =>
           update((d) => ({

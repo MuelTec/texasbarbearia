@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Pencil, UserPlus, X } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import {
   useStore,
@@ -9,19 +9,15 @@ import {
   fmtFichas,
   fmtBRL,
   type Plano,
+  type Assinatura,
 } from '../../lib/store';
 
-/**
- * Planos — formato igual o cliente pediu (17/12):
- *   Nome
- *   1 serviço(s) • 5,5 ficha(s) • Terça-feira, … • R$ 169,99/mês
- *   3 ativos
- * Tudo editável: serviços vinculados, fichas, dias, preço e nº de assinantes.
- * O nº de "ativos" (assinantes) só aparece AQUI no painel — nunca no app do cliente.
- */
 export default function AdminPlanos() {
   const [data, update] = useStore();
   const [edit, setEdit] = useState<Plano | null>(null);
+  const [adicionandoClienteParaPlano, setAdicionandoClienteParaPlano] = useState<string | null>(null);
+  const [cliNome, setCliNome] = useState('');
+  const [cliWhats, setCliWhats] = useState('');
 
   const novo = (): Plano => ({
     id: uid(),
@@ -30,7 +26,6 @@ export default function AdminPlanos() {
     fichas: 4,
     dias: ['ter', 'qua', 'qui', 'sex', 'sab'],
     precoMensal: 0,
-    assinantes: 0,
     ativo: true,
   });
 
@@ -74,18 +69,44 @@ export default function AdminPlanos() {
     });
   };
 
-  const setAssinantes = (id: string, n: number) =>
+  // Conta assinantes ativos automaticamente para cada plano
+  const assinantesAtivos = (planoId: string) => {
+    return (data.assinaturas ?? []).filter(
+      (a) => a.planoId === planoId && a.status === 'confirmado'
+    ).length;
+  };
+
+  const adicionarAssinanteDireto = (plano: Plano) => {
+    if (!cliNome.trim() || !cliWhats.trim()) {
+      alert('Preencha o nome e o WhatsApp do cliente.');
+      return;
+    }
+    const novaAssinatura: Assinatura = {
+      id: uid(),
+      planoId: plano.id,
+      planoNome: plano.nome,
+      valor: plano.precoMensal,
+      nome: cliNome.trim(),
+      whatsapp: cliWhats.trim(),
+      txid: 'MANUAL_' + uid(),
+      status: 'confirmado',
+      criadoEm: new Date().toISOString(),
+    };
+
     update((d) => ({
       ...d,
-      planos: d.planos.map((p) =>
-        p.id === id ? { ...p, assinantes: Math.max(0, n) } : p
-      ),
+      assinaturas: [novaAssinatura, ...(d.assinaturas ?? [])],
     }));
+
+    setCliNome('');
+    setCliWhats('');
+    setAdicionandoClienteParaPlano(null);
+  };
 
   return (
     <AdminShell title="Planos">
       <p className="muted" style={{ fontSize: 13 }}>
-        {data.planos.length} plano(s) · cobrança Pix manual no v1
+        {data.planos.length} plano(s) · assinantes calculados automaticamente
       </p>
 
       <button className="btn" onClick={() => setEdit(novo())}>
@@ -118,13 +139,15 @@ export default function AdminPlanos() {
               />
             </div>
             <div className="field" style={{ flex: 1 }}>
-              <label>Fichas/mês</label>
+              <label>Fichas/mês (ex: 4 ou "ilimitado")</label>
               <input
-                type="number"
-                min={0}
-                step={0.5}
+                type="text"
                 value={edit.fichas}
-                onChange={(e) => setEdit({ ...edit, fichas: Number(e.target.value) })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const num = Number(val);
+                  setEdit({ ...edit, fichas: isNaN(num) || val.trim() === '' ? val : num });
+                }}
               />
             </div>
           </div>
@@ -187,22 +210,6 @@ export default function AdminPlanos() {
             </div>
           </div>
 
-          <div className="field">
-            <label>Assinantes ativos</label>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={edit.assinantes}
-              onChange={(e) =>
-                setEdit({ ...edit, assinantes: Math.max(0, Number(e.target.value)) })
-              }
-            />
-            <p className="muted" style={{ fontSize: 11, margin: '6px 0 0' }}>
-              Só aparece aqui no painel — o cliente não vê.
-            </p>
-          </div>
-
           <label style={{ fontSize: 13, display: 'block', margin: '14px 0 12px' }}>
             <input
               type="checkbox"
@@ -223,53 +230,93 @@ export default function AdminPlanos() {
         </div>
       )}
 
+      {/* Modal para adicionar cliente a um plano */}
+      {adicionandoClienteParaPlano && (
+        <div className="ag-overlay" onClick={() => setAdicionandoClienteParaPlano(null)}>
+          <div className="card ag-form" onClick={(e) => e.stopPropagation()}>
+            <div className="ag-form__head">
+              <b><UserPlus size={16} /> Adicionar assinante ao plano</b>
+              <button className="ag-form__x" onClick={() => setAdicionandoClienteParaPlano(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="field">
+              <label>Nome do cliente</label>
+              <input
+                value={cliNome}
+                onChange={(e) => setCliNome(e.target.value)}
+                placeholder="Ex: João Silva"
+              />
+            </div>
+            <div className="field">
+              <label>WhatsApp (com DDD)</label>
+              <input
+                value={cliWhats}
+                onChange={(e) => setCliWhats(e.target.value)}
+                placeholder="Ex: (99) 99999-9999"
+              />
+            </div>
+            <div className="ag-form__acoes">
+              <button
+                className="btn btn--ghost"
+                onClick={() => setAdicionandoClienteParaPlano(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  const p = data.planos.find((x) => x.id === adicionandoClienteParaPlano);
+                  if (p) adicionarAssinanteDireto(p);
+                }}
+              >
+                Confirmar Assinatura
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mt">
         {data.planos.length === 0 && !edit && (
           <div className="card center muted">Nenhum plano cadastrado ainda.</div>
         )}
-        {data.planos.map((p) => (
-          <div className="card" key={p.id} style={{ marginBottom: 10, padding: 14 }}>
-            <b>{p.nome}</b>
-            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-              {p.servicoIds.length} serviço(s) • {fmtFichas(p.fichas)} ficha(s) •{' '}
-              {p.dias.length ? diasNome(p.dias) : 'sem dias'} • {fmtBRL(p.precoMensal)}
-              /mês
-            </div>
+        {data.planos.map((p) => {
+          const qtd = assinantesAtivos(p.id);
+          return (
+            <div className="card" key={p.id} style={{ marginBottom: 10, padding: 14 }}>
+              <b>{p.nome}</b>
+              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                {p.servicoIds.length} serviço(s) • {fmtFichas(p.fichas)} ficha(s) •{' '}
+                {p.dias.length ? diasNome(p.dias) : 'sem dias'} • {fmtBRL(p.precoMensal)}
+                /mês
+              </div>
 
-            <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
-              <span className="badge badge--ok">{p.assinantes} ativos</span>
-              {!p.ativo && <span className="badge badge--off">inativo</span>}
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="badge badge--ok">{qtd} ativos</span>
+                {!p.ativo && <span className="badge badge--off">inativo</span>}
 
-              <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                <button
-                  className="btn btn--ghost btn--sm"
-                  title="Ajustar nº de assinantes ativos"
-                  onClick={() => {
-                    const n = prompt(
-                      `Assinantes ativos de “${p.nome}”:`,
-                      String(p.assinantes)
-                    );
-                    if (n !== null && !Number.isNaN(Number(n))) {
-                      setAssinantes(p.id, Math.max(0, Number(n)));
-                    }
-                  }}
-                >
-                  <Pencil size={13} style={{ verticalAlign: '-2px' }} />{' '}
-                  assinantes
-                </button>
-                <button className="btn btn--ghost btn--sm" onClick={() => setEdit(p)}>
-                  Editar
-                </button>
-                <button
-                  className="btn btn--danger btn--sm"
-                  onClick={() => remove(p.id)}
-                >
-                  Remover
-                </button>
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => setAdicionandoClienteParaPlano(p.id)}
+                  >
+                    <UserPlus size={13} style={{ verticalAlign: '-2px' }} /> Adicionar cliente
+                  </button>
+                  <button className="btn btn--ghost btn--sm" onClick={() => setEdit(p)}>
+                    Editar
+                  </button>
+                  <button
+                    className="btn btn--danger btn--sm"
+                    onClick={() => remove(p.id)}
+                  >
+                    Remover
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </AdminShell>
   );

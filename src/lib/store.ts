@@ -24,13 +24,13 @@ export interface Plano {
   nome: string;
   /** Serviços que o plano cobre (ids de Servico) */
   servicoIds: string[];
-  /** Fichas/atendimentos por mês (aceita meio: 5.5) */
-  fichas: number;
+  /** Fichas/atendimentos por mês (aceita número ou texto como 'ilimitado') */
+  fichas: number | string;
   /** Dias da semana em que o plano vale: códigos de DIAS */
   dias: string[];
   precoMensal: number;
-  /** Nº de assinantes ativos — só aparece no painel */
-  assinantes: number;
+  /** Nº de assinantes ativos — só aparece no painel (calculado automático) */
+  assinantes?: number;
   ativo: boolean;
 }
 
@@ -347,8 +347,11 @@ export const DIAS_LONGOS: Record<string, string> = {
 export const diasNome = (dias: string[]) =>
   dias.map((d) => DIAS_LONGOS[d] ?? d).join(', ');
 
-/** Formata fichas aceitando meio (5.5 => '5,5') */
-export const fmtFichas = (v: number) => String(v).replace('.', ',');
+/** Formata fichas aceitando número ou texto livre ('ilimitado', etc.) */
+export const fmtFichas = (v: number | string) => {
+  if (typeof v === 'string') return v;
+  return String(v).replace('.', ',');
+};
 
 /** Preço vigente hoje (aplica promo se hoje é o dia) */
 export function precoAtual(s: Servico, hoje = diaCodigo()): number {
