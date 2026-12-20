@@ -12,7 +12,6 @@ import {
   MessageCircle,
   Bell,
   X,
-  Menu, // <-- importado
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
@@ -144,25 +143,6 @@ export function AdminShell({
 
   return (
     <div className="admin-layout">
-      {/* ---- Topo Mobile para o Painel ---- */}
-      <header className="appbar" style={{ display: 'none' }} id="admin-mobile-top">
-        <div className="appbar__inner">
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            style={{ width: 'auto', padding: '8px' }}
-            onClick={() => setAberto(true)}
-            aria-label="Abrir menu"
-          >
-            <Menu size={20} />
-          </button>
-          <span style={{ fontWeight: 800, fontSize: 14, textTransform: 'uppercase' }}>
-            {title}
-          </span>
-          <div style={{ width: 36 }} /> {/* espaçador */}
-        </div>
-      </header>
-
       {/* ---- Menu lateral (sempre) ---- */}
       <aside
         ref={sideRef}
