@@ -15,7 +15,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider, firebaseReady } from './firebase';
-import { ehAdminEmail } from './admins';
+import { assinarAdminEmail } from './admins';
 
 type Role = 'admin' | 'cliente' | null;
 
@@ -44,21 +44,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Resultado de redirect (iOS Safari bloqueia popup)
     getRedirectResult(auth).catch(() => {});
 
-    const unsub = onAuthStateChanged(auth, async (u) => {
+    let unsubAdmin: (() => void) | null = null;
+
+    const unsubAuth = onAuthStateChanged(auth, async (u) => {
       setUser(u);
-      // Papel: claim `role` OU lista VITE_ADMIN_EMAILS (.env) OU
-      // coleção `admins` do Firestore (adicionada pelo painel)
+      if (unsubAdmin) {
+        unsubAdmin();
+        unsubAdmin = null;
+      }
+
       if (u) {
+        // Checa custom claim primeiro (se existir, é admin instantâneo)
         const claims = (await u.getIdTokenResult()).claims;
         const claimRole = claims['role'] as string | undefined;
-        const isAdmin = claimRole === 'admin' || (await ehAdminEmail(u.email));
-        setRole(isAdmin ? 'admin' : 'cliente');
+
+        if (claimRole === 'admin') {
+          setRole('admin');
+          setLoading(false);
+        } else {
+          // Assina em tempo real o doc admins/{email} do Firestore:
+          // ao ser adicionado ou removido pelo painel, o papel atualiza na hora
+          unsubAdmin = assinarAdminEmail(u.email, (isAdmin) => {
+            setRole(isAdmin ? 'admin' : 'cliente');
+            setLoading(false);
+          });
+        }
       } else {
         setRole(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
-    return unsub;
+
+    return () => {
+      unsubAuth();
+      if (unsubAdmin) unsubAdmin();
+    };
   }, []);
 
   const signInGoogle = async () => {
