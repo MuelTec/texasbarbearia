@@ -11,6 +11,7 @@ import {
   getDoc,
   getDocs,
   collection,
+  onSnapshot,
   setDoc,
 } from 'firebase/firestore';
 import { db, firebaseReady } from './firebase';
@@ -66,3 +67,38 @@ export async function removerAdmin(email: string): Promise<void> {
   if (!firebaseReady || !db) return;
   await deleteDoc(doc(db, 'admins', e));
 }
+
+/**
+ * Assina o PRÓPRIO doc de admin em tempo real: quem é adicionado/removido
+ * pelo painel ganha/perde o papel sem precisar deslogar (regras permitem
+ * get do próprio e-mail). Retorna o unsubscribe.
+ */
+export function assinarAdminEmail(
+  email: string | null | undefined,
+  cb: (admin: boolean) => void
+): () => void {
+  if (!email) {
+    cb(false);
+    return () => {};
+  }
+  const e = normalizar(email);
+  if (adminsDoEnv().includes(e)) {
+    cb(true);
+    return () => {};
+  }
+  if (!firebaseReady || !db) {
+    cb(false);
+    return () => {};
+  }
+  try {
+    return onSnapshot(
+      doc(db, 'admins', e),
+      (snap) => cb(snap.exists()),
+      () => cb(false) // sem permissão/rede: não é admin
+    );
+  } catch {
+    cb(false);
+    return () => {};
+  }
+}
+
