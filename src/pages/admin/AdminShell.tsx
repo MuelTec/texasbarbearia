@@ -108,11 +108,7 @@ export function AdminShell({
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: TouchEvent | MouseEvent) => {
-      const target = e.target as Node;
-      // Só fecha se o toque for realmente fora do menu lateral E fora da AppBar (brand)
-      const foraDoMenu = !sideRef.current?.contains(target);
-      const foraDaAppBar = !document.querySelector('.appbar')?.contains(target);
-      if (foraDoMenu && foraDaAppBar) {
+      if (sideRef.current && !sideRef.current.contains(e.target as Node)) {
         setAberto(false);
       }
     };
