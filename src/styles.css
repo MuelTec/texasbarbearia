@@ -50,6 +50,7 @@ button { font-family: inherit; }
   background: rgba(10, 10, 10, 0.92);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 .appbar--hidden {
   display: none;
