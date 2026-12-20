@@ -163,8 +163,8 @@ export default function Agendar() {
 
   // Calendário do mês
   const dias = useMemo(
-    () => mesDisponibilidades(mes.y, mes.m, dur, ocupados, data.config),
-    [mes, dur, ocupados, data.config]
+    () => mesDisponibilidades(mes.y, mes.m, dur, ocupados, config),
+    [mes, dur, ocupados, config]
   );
   const offset = primeiroDaSemana(mes.y, mes.m);
   const hoje = new Date();
@@ -174,20 +174,20 @@ export default function Agendar() {
 
   // Horários do dia selecionado
   const slots = useMemo(
-    () => (dataSel ? horariosDoDia(dataSel, dur, ocupados, data.config) : []),
-    [dataSel, dur, ocupados, data.config]
+    () => (dataSel ? horariosDoDia(dataSel, dur, ocupados, config) : []),
+    [dataSel, dur, ocupados, config]
   );
 
   // Passo 1: abrir já no primeiro dia disponível
   useEffect(() => {
     if (passo === 1 && !dataSel) {
-      const d = primeiroDiaDisponivel(dur, ocupados, data.config);
+      const d = primeiroDiaDisponivel(dur, ocupados, config);
       if (d) {
         setDataSel(d);
         setMes({ y: d.getFullYear(), m: d.getMonth() });
       }
     }
-  }, [passo]);
+  }, [passo, dur, ocupados, config]);
 
   const total = servico ? precoAtual(servico) : 0;
   const promoAtiva = servico ? temPromo(servico) && precoAtual(servico) !== servico.preco : false;

@@ -27,6 +27,12 @@ export const DEFAULT_HORARIOS: Record<string, DiaHorario> = {
   sab: { ativo: true, inicio: '09:00', fim: '20:00', almocoInicio: '12:00', almocoFim: '14:00' },
 };
 
+/** Janelas padrão para compatibilidade retroativa */
+export const JANELAS: [number, number][] = [
+  [9 * 60, 12 * 60],
+  [14 * 60, 20 * 60],
+];
+
 /**
  * Retorna as janelas livres do dia (ex.: [ [9*60, 12*60], [14*60, 20*60] ])
  */
@@ -59,6 +65,7 @@ export function diaAberto(data: Date, config?: Config): boolean {
   const h = config?.horarios?.[chave] ?? DEFAULT_HORARIOS[chave];
   return Boolean(h?.ativo);
 }
+
 const PASSO_GRADE = 30; // minutos — grade base de horários
 const ANTHERENCIA_MIN = 60; // 1 hora de antecedência
 
@@ -79,7 +86,6 @@ export const mesmoDia = (a: Date, b: Date) =>
 
 const minDoDia = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
-export const diaAberto = (d: Date) => DIAS_ABERTO.includes(d.getDay());
 
 export interface Slot {
   min: number;
