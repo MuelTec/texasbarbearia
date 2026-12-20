@@ -50,13 +50,9 @@ button { font-family: inherit; }
   background: rgba(10, 10, 10, 0.92);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
-  /* efeito Reveal: desliza pra cima ao rolar, volta ao subir */
-  transition: transform 0.28s ease, visibility 0.28s ease;
-  will-change: transform;
 }
 .appbar--hidden {
-  transform: translateY(-100%);
-  visibility: hidden;
+  display: none;
 }
 .appbar__inner {
   max-width: var(--max);
