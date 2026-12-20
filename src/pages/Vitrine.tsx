@@ -5,16 +5,22 @@ import { AppBar } from '../components/AppBar';
 import { Carrossel } from '../components/Carrossel';
 import { useStore, DIAS } from '../lib/store';
 import { DEFAULT_HORARIOS } from '../lib/slots';
+import { useAuth } from '../lib/auth';
 
 export default function Vitrine() {
   const [data] = useStore();
+  const { role, demo } = useAuth();
   const cfg = data.config ?? {};
-  // Segurança: se horarios vier undefined/vazio do banco/localStorage,
-  // garante o padrão imediatamente sem precisar que o || funcione depois.
   const horarios = { ...DEFAULT_HORARIOS, ...(cfg.horarios ?? {}) };
+  const verPainel = demo || role === 'admin';
 
   return (
     <>
+      {verPainel && (
+        <Link to="/admin" className="btn btn--ghost btn--sm" style={{ position: 'absolute', top: 12, right: 12, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+          Painel
+        </Link>
+      )}
       <AppBar />
       <main className="container">
         <section className="hero">
