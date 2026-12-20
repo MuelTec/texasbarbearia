@@ -8,8 +8,10 @@ import { DEFAULT_HORARIOS } from '../lib/slots';
 
 export default function Vitrine() {
   const [data] = useStore();
-  const cfg = data.config;
-  const horarios = cfg.horarios || DEFAULT_HORARIOS;
+  const cfg = data.config ?? {};
+  // Segurança: se horarios vier undefined/vazio do banco/localStorage,
+  // garante o padrão imediatamente sem precisar que o || funcione depois.
+  const horarios = { ...DEFAULT_HORARIOS, ...(cfg.horarios ?? {}) };
 
   return (
     <>
@@ -42,8 +44,14 @@ export default function Vitrine() {
         <div className="card" style={{ paddingBlock: 6 }}>
           {DIAS.map(([cod, label]) => {
             const h = horarios[cod];
-            const texto = h.ativo
-              ? `${h.inicio} – ${h.fim} ${h.almocoInicio ? `(Almoço: ${h.almocoInicio} – ${h.almocoFim})` : ''}`
+            // Defesa contra h ser undefined (caso o spread não cubra alguma chave)
+            const ativo = h?.ativo ?? false;
+            const inicio = h?.inicio ?? '09:00';
+            const fim = h?.fim ?? '20:00';
+            const almocoInicio = h?.almocoInicio;
+            const almocoFim = h?.almocoFim;
+            const texto = ativo
+              ? `${inicio} – ${fim}${almocoInicio ? `(Almoço: ${almocoInicio} – ${almocoFim})` : ''}`
               : 'Fechado';
             return (
               <div className="info-row" key={cod}>
