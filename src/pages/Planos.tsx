@@ -5,19 +5,12 @@ import { PixCobranca } from '../components/PixCobranca';
 import {
   useStore,
   diasNome,
-  fmtFichas,
   fmtBRL,
   uid,
   type Assinatura,
 } from '../lib/store';
 import { novoTxid } from '../lib/pix';
 
-/**
- * Clube Texas — fluxo de contratação:
- *   plano → dados (nome + WhatsApp) → pagamento Pix (QR com valor) → pedido enviado
- * O painel confirma o recebimento e soma o assinante no plano.
- * "N ativos" (assinantes) NUNCA aparece aqui pro cliente.
- */
 export default function Planos() {
   const [{ planos, servicos }, update] = useStore();
   const [passo, setPasso] = useState<'lista' | 'dados' | 'pix' | 'ok'>('lista');
@@ -73,7 +66,6 @@ export default function Planos() {
     setErro('');
   };
 
-  // ---------- Tela de sucesso ----------
   if (passo === 'ok' && plano) {
     return (
       <>
@@ -90,8 +82,7 @@ export default function Planos() {
               {plano.nome} · {fmtBRL(plano.precoMensal)}/mês
             </p>
             <p style={{ fontSize: 13, margin: '12px 0 0' }}>
-              Assim que o salão <b>confirmar o Pix</b>, sua assinatura fica ativa
-              e as <b>{fmtFichas(plano.fichas)} fichas</b> aparecem na agenda.
+              Assim que o salão <b>confirmar o Pix</b>, sua assinatura fica ativa.
               Qualquer dúvida chame no WhatsApp.
             </p>
             <button className="btn mt" onClick={voltarLista}>
@@ -103,7 +94,6 @@ export default function Planos() {
     );
   }
 
-  // ---------- Pagamento Pix ----------
   if (passo === 'pix' && plano) {
     return (
       <>
@@ -116,7 +106,7 @@ export default function Planos() {
 
           <PixCobranca
             valor={plano.precoMensal}
-            descricao={`${plano.nome} · ${fmtFichas(plano.fichas)} fichas/mês`}
+            descricao={`${plano.nome} · Assinatura mensal`}
             txid={novoTxid('PLANO')}
             onPago={confirmarPagamento}
           />
@@ -132,7 +122,6 @@ export default function Planos() {
     );
   }
 
-  // ---------- Dados do cliente ----------
   if (passo === 'dados' && plano) {
     return (
       <>
@@ -169,8 +158,8 @@ export default function Planos() {
           >
             <b>{plano.nome}</b>
             <div className="muted" style={{ marginTop: 4 }}>
-              {plano.servicoIds.length} serviço(s) • {fmtFichas(plano.fichas)}{' '}
-              ficha(s) • {plano.dias.length ? diasNome(plano.dias) : 'dias a combinar'}
+              {plano.servicoIds.length} serviço(s) •{' '}
+              {plano.dias.length ? diasNome(plano.dias) : 'dias a combinar'}
             </div>
             <div style={{ marginTop: 6, fontWeight: 800, fontSize: 16 }}>
               {fmtBRL(plano.precoMensal)}/mês
@@ -192,7 +181,6 @@ export default function Planos() {
     );
   }
 
-  // ---------- Lista de planos ----------
   return (
     <>
       <AppBar />
@@ -226,7 +214,7 @@ export default function Planos() {
             </div>
 
             <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
-              {p.servicoIds.length} serviço(s) • {fmtFichas(p.fichas)} ficha(s) •{' '}
+              {p.servicoIds.length} serviço(s) •{' '}
               {p.dias.length ? diasNome(p.dias) : 'dias a combinar'}
             </div>
 

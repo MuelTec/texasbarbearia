@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Pencil, UserPlus, X } from 'lucide-react';
+import { UserPlus, X } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import {
   useStore,
   uid,
   DIAS,
   diasNome,
-  fmtFichas,
   fmtBRL,
   type Plano,
   type Assinatura,
@@ -23,7 +22,6 @@ export default function AdminPlanos() {
     id: uid(),
     nome: '',
     servicoIds: [],
-    fichas: 4,
     dias: ['ter', 'qua', 'qui', 'sex', 'sab'],
     precoMensal: 0,
     ativo: true,
@@ -69,7 +67,6 @@ export default function AdminPlanos() {
     });
   };
 
-  // Conta assinantes ativos automaticamente para cada plano
   const assinantesAtivos = (planoId: string) => {
     return (data.assinaturas ?? []).filter(
       (a) => a.planoId === planoId && a.status === 'confirmado'
@@ -125,31 +122,17 @@ export default function AdminPlanos() {
             />
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div className="field" style={{ flex: 1 }}>
-              <label>Preço mensal (R$)</label>
-              <input
-                type="number"
-                min={0}
-                step={0.01}
-                value={edit.precoMensal}
-                onChange={(e) =>
-                  setEdit({ ...edit, precoMensal: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="field" style={{ flex: 1 }}>
-              <label>Fichas/mês (ex: 4 ou "ilimitado")</label>
-              <input
-                type="text"
-                value={edit.fichas}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const num = Number(val);
-                  setEdit({ ...edit, fichas: isNaN(num) || val.trim() === '' ? val : num });
-                }}
-              />
-            </div>
+          <div className="field">
+            <label>Preço mensal (R$)</label>
+            <input
+              type="number"
+              min={0}
+              step={0.01}
+              value={edit.precoMensal}
+              onChange={(e) =>
+                setEdit({ ...edit, precoMensal: Number(e.target.value) })
+              }
+            />
           </div>
 
           <div className="field">
@@ -230,7 +213,6 @@ export default function AdminPlanos() {
         </div>
       )}
 
-      {/* Modal para adicionar cliente a um plano */}
       {adicionandoClienteParaPlano && (
         <div className="ag-overlay" onClick={() => setAdicionandoClienteParaPlano(null)}>
           <div className="card ag-form" onClick={(e) => e.stopPropagation()}>
@@ -287,7 +269,7 @@ export default function AdminPlanos() {
             <div className="card" key={p.id} style={{ marginBottom: 10, padding: 14 }}>
               <b>{p.nome}</b>
               <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                {p.servicoIds.length} serviço(s) • {fmtFichas(p.fichas)} ficha(s) •{' '}
+                {p.servicoIds.length} serviço(s) •{' '}
                 {p.dias.length ? diasNome(p.dias) : 'sem dias'} • {fmtBRL(p.precoMensal)}
                 /mês
               </div>

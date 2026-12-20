@@ -24,8 +24,6 @@ export interface Plano {
   nome: string;
   /** Serviços que o plano cobre (ids de Servico) */
   servicoIds: string[];
-  /** Fichas/atendimentos por mês (aceita número ou texto como 'ilimitado') */
-  fichas: number | string;
   /** Dias da semana em que o plano vale: códigos de DIAS */
   dias: string[];
   precoMensal: number;
@@ -347,11 +345,7 @@ export const DIAS_LONGOS: Record<string, string> = {
 export const diasNome = (dias: string[]) =>
   dias.map((d) => DIAS_LONGOS[d] ?? d).join(', ');
 
-/** Formata fichas aceitando número ou texto livre ('ilimitado', etc.) */
-export const fmtFichas = (v: number | string) => {
-  if (typeof v === 'string') return v;
-  return String(v).replace('.', ',');
-};
+
 
 /** Preço vigente hoje (aplica promo se hoje é o dia) */
 export function precoAtual(s: Servico, hoje = diaCodigo()): number {
@@ -416,7 +410,6 @@ const PLANOS_SEED: Plano[] = [
     id: 'p01',
     nome: 'Corte + Barba (Terça a Sábado)',
     servicoIds: ['s03'], // Corte + Barba
-    fichas: 5.5,
     dias: TER_SAB,
     precoMensal: 169.99,
     assinantes: 3,
@@ -426,7 +419,6 @@ const PLANOS_SEED: Plano[] = [
     id: 'p02',
     nome: 'Cabelo (Terça a Sábado)',
     servicoIds: ['s01'], // Corte
-    fichas: 3,
     dias: TER_SAB,
     precoMensal: 99.99,
     assinantes: 3,
@@ -436,7 +428,6 @@ const PLANOS_SEED: Plano[] = [
     id: 'p03',
     nome: 'Cabelo (Terça a Quinta)',
     servicoIds: ['s01', 's05'], // Corte + Corte e Sobrancelha
-    fichas: 4.5,
     dias: TER_QUI,
     precoMensal: 89.99,
     assinantes: 0,
@@ -516,7 +507,6 @@ function load(): Data {
           id: p.id ?? `p${i + 1}`,
           nome: p.nome ?? 'Plano',
           servicoIds: p.servicoIds ?? [],
-          fichas: p.fichas ?? p.cortesInclusos ?? 4,
           dias: p.dias ?? [...TER_SAB],
           precoMensal: p.precoMensal ?? 0,
           assinantes: p.assinantes ?? 0,
