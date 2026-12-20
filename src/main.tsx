@@ -17,13 +17,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 // Registra o service worker do PWA — caminho relativo ao base do Vite,
 // assim funciona tanto na subpasta do GitHub Pages quanto na raiz do domínio
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`)
-      .catch((e) => console.warn('SW falhou:', e));
-  });
-}
+// if ('serviceWorker' in navigator) {
+//   window.addEventListener('load', () => {
+//     navigator.serviceWorker
+//       .register(`${import.meta.env.BASE_URL}sw.js`)
+//       .catch((e) => console.warn('SW falhou:', e));
+//   });
+// }
 
 // Remove o boot screen quando o React pinta a primeira vez
 requestAnimationFrame(() => {
