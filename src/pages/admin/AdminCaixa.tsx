@@ -21,8 +21,10 @@ import {
   HandCoins,
   FileText,
   PiggyBank,
+  FileDown,
 } from 'lucide-react';
 import { AdminShell } from './AdminShell';
+import { baixarCSV } from '../../lib/csv';
 import {
   useStore,
   fmtBRL,
@@ -379,6 +381,64 @@ export default function AdminCaixa() {
       },
     }));
     setConfirmando(false);
+  };
+
+  /* ---------- relatório de caixa em CSV (sessão atual + histórico) ---------- */
+  const exportarRelatorio = () => {
+    const ids = [
+      ...new Set([
+        ...caixa.historico.flatMap((f) => Object.keys(metodosDe(f))),
+        ...Object.keys(porMetodo),
+      ]),
+    ];
+    const num = (v: number) => v.toFixed(2).replace('.', ',');
+    const linhas: (string | number)[][] = [
+      [
+        'Situação',
+        'Aberto em',
+        'Fechado em',
+        'Saldo inicial',
+        'Entradas',
+        'Saídas',
+        'Suplementos',
+        'Sangrias',
+        'Saldo final',
+        ...ids.map((id) => nomeDe(id)),
+      ],
+    ];
+    if (caixa.aberto) {
+      linhas.push([
+        'ABERTO (em andamento)',
+        brlHora(caixa.abertoEm),
+        '',
+        num(caixa.saldoInicial),
+        num(totalEntradas),
+        num(totalSaidas),
+        num(totalSuplementos),
+        num(totalSangrias),
+        num(saldoCaixa),
+        ...ids.map((id) => num(porMetodo[id] ?? 0)),
+      ]);
+    }
+    for (const f of caixa.historico) {
+      const m = metodosDe(f);
+      linhas.push([
+        'Fechado',
+        brlHora(f.abertoEm),
+        brlHora(f.fechadoEm),
+        num(f.saldoInicial),
+        num(f.entradas),
+        num(f.saidas),
+        num(f.suplementos ?? 0),
+        num(f.sangrias ?? 0),
+        num(f.saldoFinal),
+        ...ids.map((id) => num(m[id] ?? 0)),
+      ]);
+    }
+    if (linhas.length === 1) {
+      return alert('Nenhum caixa para exportar ainda.');
+    }
+    baixarCSV(`relatorio-caixa-${new Date().toISOString().slice(0, 10)}.csv`, linhas);
   };
 
   /* ---------- card de uma forma de pagamento ---------- */
@@ -739,9 +799,26 @@ export default function AdminCaixa() {
       )}
 
       {/* ============ HISTÓRICO DE FECHAMENTOS ============ */}
-      <h2 className="section-title">
-        <Receipt size={15} /> Histórico de fechamentos
-      </h2>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
+        <h2 className="section-title" style={{ marginBottom: 0 }}>
+          <Receipt size={15} /> Histórico de fechamentos
+        </h2>
+        <button
+          className="btn btn--ghost btn--sm"
+          onClick={exportarRelatorio}
+          title="Baixar relatório de caixa em CSV (sessão atual + histórico)"
+        >
+          <FileDown size={14} /> Exportar relatório
+        </button>
+      </div>
       <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
         {caixa.historico.length === 0 ? (
           <div className="dash-empty">Nenhum fechamento registrado ainda.</div>

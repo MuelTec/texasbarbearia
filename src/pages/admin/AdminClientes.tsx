@@ -11,9 +11,20 @@ import {
   ChevronDown,
   ChevronUp,
   Trash2,
+  Download,
+  Upload,
 } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import { useStore, uid, type Cliente } from '../../lib/store';
+import {
+  useStore,
+  uid,
+  statusCliente,
+  venceAssinatura,
+  STATUS_CLIENTE,
+  type Assinatura,
+  type Cliente,
+} from '../../lib/store';
+import { baixarCSV, lerCSV, dataISO as isoOuNulo } from '../../lib/csv';
 
 /* ============================================================
    Aba Clientes — base real importada do CSV da lista
@@ -108,7 +119,7 @@ function WhatsBtn({ tel }: { tel: string }) {
 }
 
 export default function AdminClientes() {
-  const [{ clientes, agendamentos, assinaturas }, update] = useStore();
+  const [{ clientes, agendamentos, assinaturas, planos }, update] = useStore();
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroId>('todos');
   const [limite, setLimite] = useState(50);
@@ -138,6 +149,176 @@ export default function AdminClientes() {
   const removerCliente = (id: string) => {
     if (!confirm('Remover este cliente da base?')) return;
     update((d) => ({ ...d, clientes: d.clientes.filter((c) => c.id !== id) }));
+  };
+
+  /* ---------- exportar / importar CSV (com a informação de plano) ---------- */
+  /** 'YYYY-MM-DD' → 'dd/mm/aaaa' */
+  const dataBR = (iso: string) => {
+    if (!iso) return '';
+    const [a, m, d] = iso.split('T')[0].split('-');
+    return `${d}/${m}/${a}`;
+  };
+  /** ISO com hora → 'dd/mm/aaaa' (fuso local, sem correr 1 dia) */
+  const dataHoraBR = (iso: string) =>
+    iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
+
+  /** assinatura vigente do cliente (senão, a mais recente dele) */
+  const assinDe = (c: Cliente): Assinatura | null => {
+    const tel = digitos(c.telefone);
+    const nome = c.nome.trim().toLowerCase();
+    const minhas = assinaturas.filter(
+      (a) =>
+        a.status !== 'cancelado' &&
+        ((tel.length >= 10 && digitos(a.whatsapp ?? '') === tel) ||
+          (nome.length >= 3 && a.nome.trim().toLowerCase() === nome))
+    );
+    const agora = Date.now();
+    return (
+      minhas.find(
+        (a) => a.status === 'confirmado' && venceAssinatura(a.criadoEm) >= agora
+      ) ??
+      minhas[0] ??
+      null
+    );
+  };
+
+  const exportarCSV = () => {
+    const linhas: (string | number)[][] = [
+      [
+        'Nome',
+        'Telefone',
+        'E-mail',
+        'Cadastro',
+        'Última atividade',
+        'Situação',
+        'Plano',
+        'Plano desde',
+        'Plano vence',
+      ],
+      ...clientes.map((c) => {
+        const st = statusCliente({ whatsapp: c.telefone, nome: c.nome }, assinaturas);
+        const as = assinDe(c);
+        return [
+          c.nome,
+          c.telefone,
+          c.email,
+          dataBR(c.cadastro),
+          dataBR(c.ultimaAtiv),
+          STATUS_CLIENTE[st].label,
+          as?.planoNome ?? '',
+          as ? dataHoraBR(as.criadoEm) : '',
+          as ? dataHoraBR(new Date(venceAssinatura(as.criadoEm)).toISOString()) : '',
+        ];
+      }),
+    ];
+    baixarCSV(`clientes-texas-${new Date().toISOString().slice(0, 10)}.csv`, linhas);
+  };
+
+  const importarCSV = async (file: File) => {
+    const rows = lerCSV(await file.text());
+    if (!rows.length) return alert('Arquivo vazio ou ilegível.');
+
+    // cabeçalho opcional: detecta colunas por nome (senão, posicional)
+    const primeira = rows[0].map(semAcento);
+    let ini = 0;
+    let col = { nome: 0, tel: 1, email: 2, cadastro: -1, plano: -1, desde: -1 };
+    const temCabecalho = primeira.some(
+      (s) => s.includes('nome') || s.includes('telefone') || s.includes('mail')
+    );
+    if (temCabecalho) {
+      ini = 1;
+      const achar = (...noms: string[]) =>
+        primeira.findIndex((s) => noms.some((n) => s.includes(n)));
+      col = {
+        nome: achar('nome'),
+        tel: achar('telefone', 'whatsapp', 'celular', 'fone'),
+        email: achar('mail'),
+        cadastro: achar('cadastro'),
+        plano: achar('plano'),
+        desde: achar('desde', 'contratado'),
+      };
+      if (col.nome < 0) return alert('Coluna "Nome" não encontrada no cabeçalho.');
+    }
+
+    const hoje = new Date().toISOString().slice(0, 10);
+    const tels = new Set(
+      clientes.map((c) => digitos(c.telefone)).filter((d) => d.length >= 10)
+    );
+    const nomes = new Set(clientes.map((c) => c.nome.trim().toLowerCase()));
+    const novosCli: Cliente[] = [];
+    const novasAss: Assinatura[] = [];
+    let duplicados = 0;
+    let semNome = 0;
+    let planoFora = 0;
+
+    for (let i = ini; i < rows.length; i++) {
+      const r = rows[i];
+      const nome = (r[col.nome] ?? '').trim();
+      if (nome.length < 2) {
+        semNome++;
+        continue;
+      }
+      const tel = (col.tel >= 0 ? (r[col.tel] ?? '') : '').trim();
+      const email = (col.email >= 0 ? (r[col.email] ?? '') : '').trim();
+      const dtel = digitos(tel);
+      const chave = nome.toLowerCase();
+      if ((dtel.length >= 10 && tels.has(dtel)) || nomes.has(chave)) {
+        duplicados++;
+        continue;
+      }
+      if (dtel.length >= 10) tels.add(dtel);
+      nomes.add(chave);
+
+      const cadastro =
+        (col.cadastro >= 0 ? isoOuNulo(r[col.cadastro] ?? '') : null) ?? hoje;
+      novosCli.push({
+        id: uid(),
+        nome,
+        telefone: tel,
+        email,
+        cadastro,
+        ultimaAtiv: cadastro,
+        status: 'ativo',
+      });
+
+      // coluna "Plano" → cria a assinatura confirmada do cliente
+      const nomePlano = (col.plano >= 0 ? (r[col.plano] ?? '') : '').trim();
+      if (nomePlano) {
+        const desde =
+          (col.desde >= 0 ? isoOuNulo(r[col.desde] ?? '') : null) ?? hoje;
+        const plano = planos.find(
+          (p) => semAcento(p.nome) === semAcento(nomePlano)
+        );
+        if (!plano) planoFora++;
+        novasAss.push({
+          id: uid(),
+          planoId: plano?.id ?? '',
+          planoNome: plano?.nome ?? nomePlano,
+          valor: plano?.precoMensal ?? 0,
+          nome,
+          whatsapp: tel,
+          txid: 'IMPORT_' + uid(),
+          status: 'confirmado',
+          criadoEm: `${desde}T12:00:00`, // meio-dia local: vence +1 mês certo
+        });
+      }
+    }
+
+    if (!novosCli.length && !duplicados && !semNome) {
+      return alert('Nenhum cliente encontrado no arquivo.');
+    }
+    update((d) => ({
+      ...d,
+      clientes: [...novosCli, ...d.clientes],
+      assinaturas: [...novasAss, ...d.assinaturas],
+    }));
+    alert(
+      `Importação concluída:\n${novosCli.length} cliente(s) novo(s)` +
+        (novasAss.length ? `\n${novasAss.length} assinatura(s) de plano` : '') +
+        `\n${duplicados} já existiam (ignorados)` +
+        (semNome ? `\n${semNome} linha(s) sem nome` : '') +
+        (planoFora ? `\n${planoFora} plano(s) sem cadastro no painel` : '')
+    );
   };
 
   const hoje = new Date();
@@ -614,13 +795,49 @@ export default function AdminClientes() {
               </div>
             </div>
 
-            <div style={{ marginTop: 10 }}>
+            <div
+              style={{
+                marginTop: 10,
+                display: 'flex',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
               <button
                 className="btn btn--sm"
                 onClick={() => setNovoCli({ nome: '', tel: '', email: '' })}
               >
                 <UserPlus size={14} /> Novo cliente
               </button>
+              <button
+                className="btn btn--ghost btn--sm"
+                onClick={exportarCSV}
+                title="Baixar todos os clientes em CSV (com plano)"
+              >
+                <Download size={14} /> Exportar CSV
+              </button>
+              <label
+                className="btn btn--ghost btn--sm"
+                style={{
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+                title="Importar clientes de um CSV (colunas Nome, Telefone, E-mail, Plano…)"
+              >
+                <Upload size={14} /> Importar CSV
+                <input
+                  type="file"
+                  accept=".csv,.txt"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void importarCSV(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
             </div>
 
             {novoCli && (
