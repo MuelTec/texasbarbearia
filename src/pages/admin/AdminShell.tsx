@@ -19,6 +19,8 @@ import { asset } from '../../lib/asset';
 import { useStore } from '../../lib/store';
 import {
   aoChegarAgendamento,
+  avisarNovoAgendamento,
+  vigiarAgendamentos,
   zapLink,
   quando,
   type AvisoAgendamento,
@@ -70,6 +72,19 @@ export function AdminShell({
     });
     return off;
   }, []);
+
+  /* ---------- lembretes de horário: 10 min antes e na hora ---------- */
+  useEffect(() => {
+    const ativos = data.agendamentos.filter(
+      (a) =>
+        a.status === 'pendente' ||
+        a.status === 'confirmado' ||
+        a.status === 'editada'
+    );
+    return vigiarAgendamentos('admin', ativos, (tipo, a) =>
+      avisarNovoAgendamento({ ...a, tipo })
+    );
+  }, [data.agendamentos]);
 
   const fecharAviso = (id: string) =>
     setAvisos((v) => v.filter((x) => x.id !== id));
@@ -177,12 +192,18 @@ export function AdminShell({
                   <Bell size={16} />
                 </span>
                 <div className="aviso__corpo">
-                  <b>Novo agendamento</b>
+                  <b>
+                    {a.tipo === 'lembrete'
+                      ? 'Faltam 10 minutos'
+                      : a.tipo === 'hora'
+                      ? 'Hora do agendamento'
+                      : 'Novo agendamento'}
+                  </b>
                   <span>
                     {a.nome} · {a.servicoNome} · {quando(a.inicio)}
                   </span>
                   <div className="aviso__acoes">
-                    {zap && (
+                    {zap && (!a.tipo || a.tipo === 'novo') && (
                       <a
                         className="btn btn--sm"
                         href={zap}

@@ -24,6 +24,8 @@ export interface Plano {
   nome: string;
   /** Serviços que o plano cobre (ids de Servico) */
   servicoIds: string[];
+  /** Texto livre do plano (ex.: 'ilimitado', '4 por mês') */
+  obs?: string;
   /** Dias da semana em que o plano vale: códigos de DIAS */
   dias: string[];
   precoMensal: number;
@@ -519,7 +521,7 @@ function load(): Data {
       };
       const out: Data = { ...DEFAULT, ...parsed } as Data;
 
-      // Migração v2 → v3: planos no formato novo (serviços, fichas, dias, assinantes)
+      // Migração v2 → v3: planos no formato novo (serviços, dias, assinantes)
       if (!out.v3) {
         const antigos = (parsed.planos ?? []) as (Partial<Plano> & {
           cortesInclusos?: number;

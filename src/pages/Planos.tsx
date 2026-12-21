@@ -159,6 +159,7 @@ export default function Planos() {
             <b>{plano.nome}</b>
             <div className="muted" style={{ marginTop: 4 }}>
               {plano.servicoIds.length} serviço(s) •{' '}
+              {plano.obs ? `${plano.obs} • ` : ''}
               {plano.dias.length ? diasNome(plano.dias) : 'dias a combinar'}
             </div>
             <div style={{ marginTop: 6, fontWeight: 800, fontSize: 16 }}>
@@ -215,6 +216,7 @@ export default function Planos() {
 
             <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
               {p.servicoIds.length} serviço(s) •{' '}
+              {p.obs ? `${p.obs} • ` : ''}
               {p.dias.length ? diasNome(p.dias) : 'dias a combinar'}
             </div>
 

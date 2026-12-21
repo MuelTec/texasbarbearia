@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleCheckBig, Tag, Zap, CreditCard, Wallet, Banknote, Ticket, Check, CalendarDays, FileText, HandCoins, Package, PiggyBank, type LucideIcon } from 'lucide-react';
 import { AppBar } from '../components/AppBar';
 import { Carrossel } from '../components/Carrossel';
+import { salvarMeuAgendamento } from '../components/AvisoCliente';
 import { PixCobranca } from '../components/PixCobranca';
 import { useAuth } from '../lib/auth';
 import { novoTxid } from '../lib/pix';
@@ -243,6 +244,14 @@ export default function Agendar() {
     };
 
     update((d) => ({ ...d, agendamentos: [...d.agendamentos, novo] }));
+    salvarMeuAgendamento(novo.id);
+    // momento certo de pedir permissão: ele acabou de agendar
+    if (
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'default'
+    ) {
+      Notification.requestPermission().catch(() => {});
+    }
     setOk(novo);
     window.scrollTo({ top: 0 });
   };

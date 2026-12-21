@@ -138,6 +138,15 @@ export default function AdminPlanos() {
           </div>
 
           <div className="field">
+            <label>Detalhe (ex.: ilimitado, 4 por mês…)</label>
+            <input
+              value={edit.obs ?? ''}
+              placeholder="Ilimitado"
+              onChange={(e) => setEdit({ ...edit, obs: e.target.value })}
+            />
+          </div>
+
+          <div className="field">
             <label>Preço mensal (R$)</label>
             <input
               type="number"
@@ -286,6 +295,7 @@ export default function AdminPlanos() {
               <b>{p.nome}</b>
               <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                 {p.servicoIds.length} serviço(s) •{' '}
+                {p.obs ? `${p.obs} • ` : ''}
                 {p.dias.length ? diasNome(p.dias) : 'sem dias'} • {fmtBRL(p.precoMensal)}
                 /mês
               </div>

@@ -4,6 +4,7 @@ import { Scissors, CalendarDays, Ticket, Star, type LucideIcon } from 'lucide-re
 import { useAuth } from './lib/auth';
 import { startSync } from './lib/sync';
 import { InstallButton } from './components/InstallButton';
+import { AvisoCliente } from './components/AvisoCliente';
 
 import Vitrine from './pages/Vitrine';
 import Agendar from './pages/Agendar';
@@ -115,6 +116,7 @@ export default function App() {
 
       {!isAdmin && <TabBar />}
       {!isAdmin && <InstallButton />}
+      {!isAdmin && <AvisoCliente />}
     </>
   );
 }
