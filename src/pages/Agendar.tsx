@@ -12,6 +12,7 @@ import {
   fmtBRL,
   DIAS,
   uid,
+  qtdFaltas,
   STATUS_CLIENTE,
   type Agendamento,
   type StatusCliente,
@@ -192,6 +193,15 @@ export default function Agendar() {
   const total = servico ? precoAtual(servico) : 0;
   const promoAtiva = servico ? temPromo(servico) && precoAtual(servico) !== servico.preco : false;
 
+  // Sistema de falta: atingiu o limite → só confirma com Pix pago agora
+  const faltas = useMemo(
+    () => qtdFaltas({ whatsapp: whats, nome }, agendamentos),
+    [whats, nome, agendamentos]
+  );
+  const limiteFaltas = config.faltasLimite ?? 0;
+  const exigeAdiantado = limiteFaltas > 0 && faltas >= limiteFaltas;
+  const pagEfetivo: Pagamento | null = exigeAdiantado ? 'pix' : pagamento;
+
   const podeContinuar =
     passo === 0
       ? Boolean(servicoId)
@@ -199,7 +209,7 @@ export default function Agendar() {
       ? Boolean(dataSel && horaSel !== null)
       : passo === 2
       ? nome.trim().length >= 2 && whats.replace(/\D/g, '').length >= 10
-      : Boolean(pagamento);
+      : Boolean(pagEfetivo);
 
   const avancar = () => {
     setErro('');
@@ -211,7 +221,7 @@ export default function Agendar() {
   };
 
   const confirmar = () => {
-    if (!servico || !dataSel || horaSel === null || !pagamento) return;
+    if (!servico || !dataSel || horaSel === null || !pagEfetivo) return;
     const inicio = new Date(dataSel);
     inicio.setHours(Math.floor(horaSel / 60), horaSel % 60, 0, 0);
     const fim = new Date(inicio.getTime() + servico.duracaoMin * 60000);
@@ -227,7 +237,7 @@ export default function Agendar() {
       whatsapp: whats.trim(),
       email: email.trim() || undefined,
       aniversario: aniv || undefined,
-      pagamento,
+      pagamento: pagEfetivo,
       status: 'pendente',
       criadoEm: new Date().toISOString(),
     };
@@ -556,6 +566,18 @@ export default function Agendar() {
         {/* ---------- 4. PAGAMENTO ---------- */}
         {passo === 3 && servico && (
           <>
+            {exigeAdiantado && (
+              <div
+                className="card mb"
+                style={{ padding: 14, borderColor: 'var(--danger)' }}
+              >
+                <b>Pagamento antecipado obrigatório</b>
+                <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                  Você tem {faltas} falta(s) registrada(s) — para agendar, o
+                  pagamento deve ser feito agora pelo Pix.
+                </div>
+              </div>
+            )}
             <div className="card mb" style={{ padding: 14 }}>
               <div className="info-row">
                 <span className="info-row__k">Serviço</span>
@@ -593,7 +615,8 @@ export default function Agendar() {
                 (f) =>
                   IDS_VALIDOS.includes(f.id) &&
                   f.ativo &&
-                  !SO_PAINEL.includes(f.id)
+                  !SO_PAINEL.includes(f.id) &&
+                  (!exigeAdiantado || f.id === 'pix')
               )
               .map((f) => {
                 const Ico = ICO_PAG[f.id] ?? CreditCard;
@@ -612,9 +635,9 @@ export default function Agendar() {
                       cursor: 'pointer',
                       textAlign: 'left',
                       borderColor:
-                        pagamento === f.id ? 'var(--accent)' : 'var(--border)',
+                        pagEfetivo === f.id ? 'var(--accent)' : 'var(--border)',
                       background:
-                        pagamento === f.id ? 'var(--surface-2)' : 'var(--surface)',
+                        pagEfetivo === f.id ? 'var(--surface-2)' : 'var(--surface)',
                     }}
                   >
                     <Ico size={22} />
@@ -624,14 +647,14 @@ export default function Agendar() {
                         {DESC_PAG[f.id] ?? f.obs}
                       </div>
                     </div>
-                    {pagamento === f.id && (
+                    {pagEfetivo === f.id && (
                       <Check size={18} style={{ marginLeft: 'auto' }} />
                     )}
                   </button>
                 );
               })}
 
-            {pagamento === 'pix' && (
+            {pagEfetivo === 'pix' && (
               <PixCobranca
                 valor={total}
                 descricao={`${servico.nome} · ${dataSel ? dataCurta(dataSel) : ''}`}

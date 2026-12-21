@@ -10,9 +10,10 @@ import {
   Star,
   ChevronDown,
   ChevronUp,
+  Trash2,
 } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import { useStore, type Cliente } from '../../lib/store';
+import { useStore, uid, type Cliente } from '../../lib/store';
 
 /* ============================================================
    Aba Clientes — base real importada do CSV da lista
@@ -107,7 +108,7 @@ function WhatsBtn({ tel }: { tel: string }) {
 }
 
 export default function AdminClientes() {
-  const [{ clientes, agendamentos, assinaturas }] = useStore();
+  const [{ clientes, agendamentos, assinaturas }, update] = useStore();
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroId>('todos');
   const [limite, setLimite] = useState(50);
@@ -115,6 +116,29 @@ export default function AdminClientes() {
   const [ausAberto, setAusAberto] = useState(true);
   const [planosAberto, setPlanosAberto] = useState(true);
   const [limAus, setLimAus] = useState(20);
+  const [novoCli, setNovoCli] = useState<{ nome: string; tel: string; email: string } | null>(null);
+
+  /* ---------- adicionar / remover cliente da base ---------- */
+  const addCliente = () => {
+    if (!novoCli || novoCli.nome.trim().length < 2) return;
+    const hojeISO = new Date().toISOString().slice(0, 10);
+    const c: Cliente = {
+      id: uid(),
+      nome: novoCli.nome.trim(),
+      telefone: novoCli.tel.trim(),
+      email: novoCli.email.trim(),
+      cadastro: hojeISO,
+      ultimaAtiv: hojeISO,
+      status: 'ativo',
+    };
+    update((d) => ({ ...d, clientes: [c, ...d.clientes] }));
+    setNovoCli(null);
+  };
+
+  const removerCliente = (id: string) => {
+    if (!confirm('Remover este cliente da base?')) return;
+    update((d) => ({ ...d, clientes: d.clientes.filter((c) => c.id !== id) }));
+  };
 
   const hoje = new Date();
   const hoje0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
@@ -298,6 +322,15 @@ export default function AdminClientes() {
         </div>
 
         <WhatsBtn tel={c.telefone} />
+        <button
+          type="button"
+          className="cli-remove"
+          title="Remover cliente"
+          aria-label={`Remover ${c.nome} da base`}
+          onClick={() => removerCliente(c.id)}
+        >
+          <Trash2 size={14} />
+        </button>
       </div>
     );
   };
@@ -580,6 +613,61 @@ export default function AdminClientes() {
                 </select>
               </div>
             </div>
+
+            <div style={{ marginTop: 10 }}>
+              <button
+                className="btn btn--sm"
+                onClick={() => setNovoCli({ nome: '', tel: '', email: '' })}
+              >
+                <UserPlus size={14} /> Novo cliente
+              </button>
+            </div>
+
+            {novoCli && (
+              <div
+                className="card"
+                style={{ padding: 12, marginTop: 10, display: 'grid', gap: 8 }}
+              >
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Nome *</label>
+                  <input
+                    value={novoCli.nome}
+                    onChange={(e) => setNovoCli({ ...novoCli, nome: e.target.value })}
+                    placeholder="Nome do cliente"
+                    autoFocus
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Telefone</label>
+                  <input
+                    value={novoCli.tel}
+                    onChange={(e) => setNovoCli({ ...novoCli, tel: e.target.value })}
+                    placeholder="(99) 99999-9999"
+                    inputMode="tel"
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>E-mail</label>
+                  <input
+                    value={novoCli.email}
+                    onChange={(e) => setNovoCli({ ...novoCli, email: e.target.value })}
+                    placeholder="cliente@email.com"
+                    inputMode="email"
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn btn--sm" onClick={addCliente}>
+                    Salvar
+                  </button>
+                  <button
+                    className="btn btn--ghost btn--sm"
+                    onClick={() => setNovoCli(null)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="cli-list" style={{ marginTop: 10 }}>
               {mostrar.length === 0 && (

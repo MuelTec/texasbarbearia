@@ -7,6 +7,7 @@ import {
   DIAS,
   diasNome,
   fmtBRL,
+  venceAssinatura,
   type Plano,
   type Assinatura,
 } from '../../lib/store';
@@ -71,6 +72,20 @@ export default function AdminPlanos() {
     return (data.assinaturas ?? []).filter(
       (a) => a.planoId === planoId && a.status === 'confirmado'
     ).length;
+  };
+
+  /** assinantes (qualquer status que não seja cancelado) de um plano */
+  const assinantesDoPlano = (planoId: string) =>
+    (data.assinaturas ?? []).filter(
+      (a) => a.planoId === planoId && a.status !== 'cancelado'
+    );
+
+  const removerAssinante = (id: string) => {
+    if (!confirm('Remover este assinante do plano?')) return;
+    update((d) => ({
+      ...d,
+      assinaturas: d.assinaturas.filter((a) => a.id !== id),
+    }));
   };
 
   const adicionarAssinanteDireto = (plano: Plano) => {
@@ -265,6 +280,7 @@ export default function AdminPlanos() {
         )}
         {data.planos.map((p) => {
           const qtd = assinantesAtivos(p.id);
+          const assinantes = assinantesDoPlano(p.id);
           return (
             <div className="card" key={p.id} style={{ marginBottom: 10, padding: 14 }}>
               <b>{p.nome}</b>
@@ -296,6 +312,65 @@ export default function AdminPlanos() {
                   </button>
                 </div>
               </div>
+
+              {assinantes.length > 0 && (
+                <div
+                  style={{
+                    borderTop: '1px solid var(--border)',
+                    marginTop: 10,
+                    paddingTop: 6,
+                  }}
+                >
+                  {assinantes.map((a) => {
+                    const vence = venceAssinatura(a.criadoEm);
+                    const vencida = vence < Date.now();
+                    return (
+                      <div
+                        key={a.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          fontSize: 12,
+                          padding: '5px 0',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <b>{a.nome}</b>
+                        <span className="muted">{a.whatsapp}</span>
+                        <span className="muted">
+                          entrou {new Date(a.criadoEm).toLocaleDateString('pt-BR')}
+                        </span>
+                        <span className="muted">
+                          vence {new Date(vence).toLocaleDateString('pt-BR')}
+                        </span>
+                        <span
+                          className={`badge ${
+                            a.status === 'pendente'
+                              ? 'badge--warn'
+                              : vencida
+                              ? 'badge--off'
+                              : 'badge--ok'
+                          }`}
+                        >
+                          {a.status === 'pendente'
+                            ? 'pendente pix'
+                            : vencida
+                            ? 'vencida'
+                            : 'ativa'}
+                        </span>
+                        <button
+                          className="btn btn--danger btn--sm"
+                          style={{ marginLeft: 'auto' }}
+                          onClick={() => removerAssinante(a.id)}
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}

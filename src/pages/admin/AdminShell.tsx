@@ -51,7 +51,6 @@ export function AdminShell({
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const sideRef = useRef<HTMLElement>(null);
-  const [aberto, setAberto] = useState(false);
   const [data] = useStore();
 
   /* ---------- avisos de novo agendamento ---------- */
@@ -104,22 +103,6 @@ export function AdminShell({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  /* ---------- fecha a expansão ao tocar fora (mobile) ---------- */
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: TouchEvent | MouseEvent) => {
-      if (sideRef.current && !sideRef.current.contains(e.target as Node)) {
-        setAberto(false);
-      }
-    };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('touchstart', fora);
-    return () => {
-      document.removeEventListener('mousedown', fora);
-      document.removeEventListener('touchstart', fora);
-    };
-  }, [aberto]);
-
   const sair = async () => {
     await logout();
     nav('/');
@@ -131,7 +114,6 @@ export function AdminShell({
       to={t.to}
       end={t.end}
       title={t.label}
-      onClick={() => setAberto(false)}
       className={({ isActive }) => (isActive ? 'is-active' : undefined)}
     >
       <span className="admin-ico">
@@ -146,15 +128,15 @@ export function AdminShell({
       {/* ---- Menu lateral (sempre) ---- */}
       <aside
         ref={sideRef}
-        className={aberto ? 'admin-side is-open' : 'admin-side'}
+        className="admin-side"
         aria-label="Menu do painel"
       >
         <button
           type="button"
           className="admin-side__brand"
-          aria-expanded={aberto}
-          aria-label={aberto ? 'Recolher menu' : 'Expandir menu'}
-          onClick={() => setAberto((v) => !v)}
+          aria-label="Ir para a vitrine"
+          title="Voltar pra vitrine"
+          onClick={() => nav('/')}
         >
           <img src={asset('logo.jpg')} alt="" />
           <span>

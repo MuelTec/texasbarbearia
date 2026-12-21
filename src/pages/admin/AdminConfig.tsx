@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Trash2, UserPlus, Clock } from 'lucide-react';
+import { ShieldCheck, Trash2, UserPlus, Clock, CalendarOff, X } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import { useStore, DIAS, type DiaHorario } from '../../lib/store';
 import { DEFAULT_HORARIOS } from '../../lib/slots';
+
+/** 'YYYY-MM-DD' → 'dd/mm/aaaa' */
+const dataCurtaCfg = (iso: string) => {
+  const [a, m, d] = iso.split('-');
+  return `${d}/${m}/${a}`;
+};
 import {
   adicionarAdmin,
   adminsDoEnv,
@@ -70,6 +76,18 @@ export default function AdminConfig() {
   };
 
   const fixos = adminsDoEnv(); // dono (do .env) — não sai pela UI
+
+  /* ---------- datas fechadas (folga do profissional) ---------- */
+  const [novaFechada, setNovaFechada] = useState('');
+  const datasFechadas = cfg.datasFechadas ?? [];
+
+  const fecharData = () => {
+    if (!novaFechada || datasFechadas.includes(novaFechada)) return;
+    set({ datasFechadas: [...datasFechadas, novaFechada].sort() });
+    setNovaFechada('');
+  };
+  const abrirData = (d: string) =>
+    set({ datasFechadas: datasFechadas.filter((x) => x !== d) });
 
   const atualizarDia = (cod: string, patch: Partial<DiaHorario>) => {
     const atual = cfg.horarios?.[cod] ?? DEFAULT_HORARIOS[cod];
@@ -139,6 +157,20 @@ export default function AdminConfig() {
           />{' '}
           Exigir Pix antes de confirmar (sinal)
         </label>
+        <div className="field" style={{ marginBottom: 0, marginTop: 10 }}>
+          <label>Faltas antes de exigir pagamento adiantado (0 = desligado)</label>
+          <input
+            type="number"
+            min={0}
+            max={20}
+            value={cfg.faltasLimite ?? 0}
+            onChange={(e) => set({ faltasLimite: Number(e.target.value) })}
+          />
+          <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+            Quando o cliente atinge o nº de faltas marcadas como “Faltou”, o
+            próximo agendamento dele só pode ser confirmado com Pix pago agora.
+          </p>
+        </div>
       </div>
 
       <h2 className="section-title">Avisos</h2>
@@ -217,6 +249,45 @@ export default function AdminConfig() {
             </div>
           );
         })}
+      </div>
+
+      <h2 className="section-title">
+        <CalendarOff size={15} /> Datas fechadas (folga)
+      </h2>
+      <div className="card">
+        <div className="field">
+          <label>Fechar uma data para agendamento</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              type="date"
+              value={novaFechada}
+              onChange={(e) => setNovaFechada(e.target.value)}
+            />
+            <button className="btn btn--sm" onClick={fecharData}>
+              Fechar
+            </button>
+          </div>
+          <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+            Data fechada some do calendário do app (ex.: folga do profissional).
+          </p>
+        </div>
+        {datasFechadas.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+            {datasFechadas.map((d) => (
+              <span key={d} className="badge badge--off" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {dataCurtaCfg(d)}
+                <button
+                  type="button"
+                  onClick={() => abrirData(d)}
+                  aria-label={`Reabrir ${d}`}
+                  style={{ border: 0, background: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <h2 className="section-title">

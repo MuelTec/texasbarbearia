@@ -56,6 +56,10 @@ export interface Config {
   whatsProf?: string;
   /** Horários de funcionamento personalizados por dia (dom..sab) */
   horarios?: Record<string, DiaHorario>;
+  /** Datas fechadas para agendamento (YYYY-MM-DD) — folga do profissional */
+  datasFechadas?: string[];
+  /** Nº de faltas antes de exigir pagamento adiantado (0 = desligado) */
+  faltasLimite?: number;
 }
 
 /** Chave Pix estática do salão (BR Code sai com o valor já preenchido) */
@@ -228,6 +232,21 @@ export function statusCliente(
     (a) => a.status === 'confirmado' && venceAssinatura(a.criadoEm) >= agora
   );
   return ativa ? 'plano' : 'inadimplente';
+}
+
+/** Conta as faltas ('faltou') de um cliente — casa por telefone ou nome */
+export function qtdFaltas(
+  x: { whatsapp?: string; nome?: string },
+  ags: Agendamento[]
+): number {
+  const tel = (x.whatsapp ?? '').replace(/\D/g, '');
+  const nome = (x.nome ?? '').trim().toLowerCase();
+  return ags.filter((a) => {
+    if (a.status !== 'faltou') return false;
+    const at = (a.whatsapp ?? '').replace(/\D/g, '');
+    const an = (a.nome ?? '').trim().toLowerCase();
+    return (tel.length >= 10 && at === tel) || (nome.length >= 3 && an === nome);
+  }).length;
 }
 
 /** Lançamento manual do caixa: saída, suplemento ou sangria */
@@ -457,6 +476,8 @@ const DEFAULT: Data = {
     bufferMin: 0,                    // regra do cliente: abre pela duração
     exigirPixPrevio: false,
     whatsProf: '',                   // WhatsApp do profissional (aviso de agendamento)
+    datasFechadas: [],               // datas fechadas (folga do profissional)
+    faltasLimite: 0,                 // 0 = não exige pagamento adiantado
     horarios: {
       dom: { ativo: false, inicio: '09:00', fim: '20:00' },
       seg: { ativo: false, inicio: '09:00', fim: '20:00' },

@@ -17,6 +17,16 @@ const pMin = (h: string) => {
   return (hh || 0) * 60 + (mm || 0);
 };
 
+/** 'YYYY-MM-DD' local de uma data */
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+
+/** Data fechada pelo admin (folga do profissional) */
+export const dataFechada = (data: Date, config?: Config) =>
+  Boolean(config?.datasFechadas?.includes(ymd(data)));
+
 export const DEFAULT_HORARIOS: Record<string, DiaHorario> = {
   dom: { ativo: false, inicio: '09:00', fim: '20:00' },
   seg: { ativo: false, inicio: '09:00', fim: '20:00' },
@@ -37,6 +47,7 @@ export const JANELAS: [number, number][] = [
  * Retorna as janelas livres do dia (ex.: [ [9*60, 12*60], [14*60, 20*60] ])
  */
 export function getJanelasDoDia(data: Date, config?: Config): [number, number][] {
+  if (dataFechada(data, config)) return [];
   const chave = CHAVES_DIAS[data.getDay()];
   const h = config?.horarios?.[chave] ?? DEFAULT_HORARIOS[chave];
 
@@ -61,6 +72,7 @@ export function getJanelasDoDia(data: Date, config?: Config): [number, number][]
 }
 
 export function diaAberto(data: Date, config?: Config): boolean {
+  if (dataFechada(data, config)) return false;
   const chave = CHAVES_DIAS[data.getDay()];
   const h = config?.horarios?.[chave] ?? DEFAULT_HORARIOS[chave];
   return Boolean(h?.ativo);
