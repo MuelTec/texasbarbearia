@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- CSP: só código próprio + APIs do Google/Firebase. GitHub Pages não
+         permite cabeçalhos HTTP, então vai no meta (não cobre frame-ancestors). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"
+    />
     <meta name="theme-color" content="#0a0a0a" />
     <meta name="description" content="Agende seu horário na Texas Barbearia — Bacuri, Imperatriz–MA. Ter–Sáb, 9h às 20h." />
 
@@ -41,38 +47,12 @@
 
     <title>Agendar • Texas Barbearia</title>
 
-    <!-- SPA no GitHub Pages: rotas deep-link chegam via 404.html como /?/rota;
-         este script devolve a URL real antes do React bootar -->
-    <script>
-      (function (l) {
-        if (l.search.charAt(1) === '/') {
-          var decoded = l.search.slice(1).split('&').map(function (s) {
-            return s.replace(/~and~/g, '&');
-          }).join('?');
-          var segs = l.pathname.split('/').filter(Boolean);
-          var base = segs[0] === 'texasbarbearia' ? '/' + segs[0] : '';
-          // decoded já começa com '/' — não adicionar mais uma barra
-          window.history.replaceState(null, null, base + decoded + l.hash);
-        }
-      })(window.location);
-    </script>
+    <!-- Boot (HTTPS + deep-link do SPA + guarda de install) — externo por causa da CSP -->
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="boot"><img class="logo" src="/logo.jpg" alt="Texas Barbearia" /></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      // Guarda de instalação PWA (usada pelo botão "Instalar app")
-      window.__texasInstall = { deferredPrompt: null, canPrompt: () => !!window.__texasInstall.deferredPrompt };
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        window.__texasInstall.deferredPrompt = e;
-        window.dispatchEvent(new Event('texas-install-available'));
-      });
-      window.addEventListener('appinstalled', () => {
-        window.__texasInstall.deferredPrompt = null;
-        window.dispatchEvent(new Event('texas-installed'));
-      });
-    </script>
   </body>
 </html>

@@ -215,6 +215,8 @@ export default function AdminClientes() {
   };
 
   const importarCSV = async (file: File) => {
+    if (!/\.(csv|txt)$/i.test(file.name)) return alert('Só arquivos .csv ou .txt.');
+    if (file.size > 1_000_000) return alert('Arquivo muito grande (máx. 1 MB).');
     const rows = lerCSV(await file.text());
     if (!rows.length) return alert('Arquivo vazio ou ilegível.');
 

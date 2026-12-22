@@ -27,9 +27,9 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
   const { user, role, loading, demo, signInGoogle } = useAuth();
   if (loading) return <div className="container center" style={{ padding: 60 }}>Carregando…</div>;
 
-  // Modo demo (sem .env): libera o painel pra poder cadastrar dados
-  // (localStorage). A proteção real de admin só existe com Firebase configurado.
-  if (demo) {
+  // Modo demo (sem .env): libera o painel só em DEV pra poder cadastrar
+  // dados (localStorage). Em produção as rotas admin exigem login de verdade.
+  if (demo && import.meta.env.DEV) {
     return (
       <>
         <div className="demo-banner">
