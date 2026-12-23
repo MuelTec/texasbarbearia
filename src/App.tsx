@@ -5,6 +5,7 @@ import { useAuth } from './lib/auth';
 import { startSync } from './lib/sync';
 import { InstallButton } from './components/InstallButton';
 import { AvisoCliente } from './components/AvisoCliente';
+import { asset } from './lib/asset';
 
 import Vitrine from './pages/Vitrine';
 import Agendar from './pages/Agendar';
@@ -96,6 +97,17 @@ export default function App() {
   return (
     <>
       {demo && <div className="demo-banner">Modo demo — Firebase ainda não configurado (.env)</div>}
+      {!isAdmin && (
+        <div
+          aria-hidden
+          className="bg-fundo"
+          style={{
+            backgroundImage:
+              `linear-gradient(rgba(10,10,10,0.86), rgba(10,10,10,0.94)), ` +
+              `url(${asset('img/bg-premium.jpg')})`,
+          }}
+        />
+      )}
       <Routes>
         <Route path="/" element={<Vitrine />} />
         <Route path="/agendar" element={<Agendar />} />

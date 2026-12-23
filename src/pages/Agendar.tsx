@@ -19,6 +19,8 @@ import {
   type StatusCliente,
 } from '../lib/store';
 import { statusPlanoPub } from '../lib/plano-pub';
+import { zapLink, quando } from '../lib/notify';
+import { icsDeAgendamento } from '../lib/ics';
 import {
   horariosDoDia,
   mesDisponibilidades,
@@ -339,6 +341,44 @@ export default function Agendar() {
                 />
               </div>
             )}
+            <button
+              className="btn btn--ghost mt"
+              onClick={() => {
+                const blob = new Blob([icsDeAgendamento(ok)], {
+                  type: 'text/calendar;charset=utf-8',
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'agendamento-texas.ics';
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              <CalendarDays size={17} /> Salvar na agenda do celular
+            </button>
+            {(() => {
+              const zap = zapLink(
+                config.whatsProf,
+                `Oi! Quero remarcar ou cancelar meu agendamento.\n\n` +
+                  `Serviço: ${ok.servicoNome}\n` +
+                  `Data: ${quando(ok.inicio)}\n` +
+                  `Nome: ${ok.nome}`
+              );
+              if (!zap) return null;
+              return (
+                <a className="btn btn--ghost mt" href={zap} target="_blank" rel="noreferrer">
+                  Remarcar ou cancelar pelo WhatsApp
+                </a>
+              );
+            })()}
+            <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>
+              Cancelamento{' '}
+              {config.janelaCancelamento === 'livre'
+                ? 'livre'
+                : `até ${config.janelaCancelamento}h antes`}{' '}
+              — combine pelo WhatsApp acima.
+            </p>
             <button className="btn mt" onClick={reiniciar}>
               Agendar outro
             </button>

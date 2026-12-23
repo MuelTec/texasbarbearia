@@ -39,6 +39,7 @@ import {
   type Agendamento,
   type Assinatura,
 } from '../../lib/store';
+import { zapLink } from '../../lib/notify';
 
 /* ============================================================
    Dashboard completo do painel (visual CRM — preto/branco Texas)
@@ -1062,17 +1063,37 @@ export default function AdminDashboard() {
               </div>
             ) : (
               <>
-                {ausentes.slice(0, 8).map((c) => (
-                  <div className="dash-row" key={c.id}>
-                    <span className="dash-row__main">
-                      <b>{c.nome}</b>
-                      <span className="muted" style={{ fontSize: 12 }}>
-                        última atividade {fmtData(c.ultimaAtiv)}
+                {ausentes.slice(0, 8).map((c) => {
+                  const zap = zapLink(
+                    c.telefone,
+                    `Oi, ${c.nome.split(' ')[0]}! Faz tempo que você não passa aqui na Texas 😄 ` +
+                      `Tá valendo 10% no corte hoje. Quer marcar?`
+                  );
+                  return (
+                    <div className="dash-row" key={c.id}>
+                      <span className="dash-row__main">
+                        <b>{c.nome}</b>
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          última atividade {fmtData(c.ultimaAtiv)}
+                        </span>
                       </span>
-                    </span>
-                    <span className="badge badge--off">{c.dias} dias</span>
-                  </div>
-                ))}
+                      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                        <span className="badge badge--off">{c.dias} dias</span>
+                        {zap && (
+                          <a
+                            className="btn btn--ghost btn--sm"
+                            href={zap}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Chamar de volta pelo WhatsApp"
+                          >
+                            Chamar
+                          </a>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
                 {ausentes.length > 8 && (
                   <div className="dash-empty">… e mais {ausentes.length - 8} cliente(s)</div>
                 )}

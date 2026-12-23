@@ -1,11 +1,19 @@
 import { Link } from 'react-router-dom';
 import { asset } from '../lib/asset';
-import { MapPin, CalendarDays, Star } from 'lucide-react';
+import { MapPin, CalendarDays, Star, Phone, MessageCircle } from 'lucide-react';
 import { AppBar } from '../components/AppBar';
 import { Carrossel } from '../components/Carrossel';
 import { useStore, DIAS } from '../lib/store';
 import { DEFAULT_HORARIOS } from '../lib/slots';
 import { useAuth } from '../lib/auth';
+import { zapLink } from '../lib/notify';
+
+/** Depoimentos fixos (aprovação do dono antes de trocar) */
+const DEPOIMENTOS = [
+  { nome: 'Marcos A.', nota: 5, txt: 'Melhor barbearia do Bacuri. Corte caprichado e sempre no horário.' },
+  { nome: 'João V.', nota: 5, txt: 'Atendimento nota 10, ambiente clean e preço justo. Recomendo!' },
+  { nome: 'Pedro H.', nota: 5, txt: 'Faço meu hábito semanal aqui desde 2021. Nunca me decepcionaram.' },
+];
 
 export default function Vitrine() {
   const [data] = useStore();
@@ -13,6 +21,10 @@ export default function Vitrine() {
   const cfg = data.config ?? {};
   const horarios = { ...DEFAULT_HORARIOS, ...(cfg.horarios ?? {}) };
   const verPainel = demo || role === 'admin';
+  // toque-para-ligar e WhatsApp (some se o número não estiver cadastrado)
+  const tel = (cfg.whatsProf ?? '').replace(/\D/g, '');
+  const telHref = tel.length >= 10 ? `tel:+55${tel.slice(-11)}` : '';
+  const zap = zapLink(cfg.whatsProf, 'Olá! Vim pelo site da Texas Barbearia e queria informações.');
 
   return (
     <>
@@ -42,6 +54,32 @@ export default function Vitrine() {
         <Link to="/planos" className="btn btn--ghost" style={{ marginBottom: 8 }}>
           <Star size={17} /> Clube Texas (planos)
         </Link>
+
+        {(telHref || zap) && (
+          <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
+            {telHref && (
+              <a className="btn btn--ghost" href={telHref}>
+                <Phone size={17} /> Ligar
+              </a>
+            )}
+            {zap && (
+              <a className="btn btn--ghost" href={zap} target="_blank" rel="noreferrer">
+                <MessageCircle size={17} /> WhatsApp
+              </a>
+            )}
+          </div>
+        )}
+
+        <h2 className="section-title">O que dizem</h2>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {DEPOIMENTOS.map((d) => (
+            <div className="card depo" key={d.nome}>
+              <span className="depo__nota">{'★'.repeat(d.nota)}</span>
+              <p className="depo__txt">“{d.txt}”</p>
+              <span className="depo__nome">— {d.nome}</span>
+            </div>
+          ))}
+        </div>
 
         <h2 className="section-title">Cortes em destaque</h2>
         <Carrossel />
@@ -99,6 +137,10 @@ export default function Vitrine() {
           Instale o app: toque em <b>Compartilhar → Adicionar à Tela de Início</b>
         </p>
       </main>
+      {/* CTA sempre visível no scroll (escondido na aba Agendar, que já tem o fluxo) */}
+      <Link to="/agendar" className="cta-flutuante">
+        <CalendarDays size={18} /> Agendar
+      </Link>
     </>
   );
 }

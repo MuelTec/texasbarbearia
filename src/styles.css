@@ -140,6 +140,43 @@ button { font-family: inherit; }
 }
 .hero__meta span { display: inline-flex; gap: 5px; align-items: center; }
 
+/* ---------- Fundo premium (imagem do cliente + véu escuro p/ leitura) ---------- */
+/* z-index negativo: fica atrás do conteúdo; o gradiente por cima garante
+   legibilidade mesmo com a imagem ausente (só o degradê renderiza). */
+.bg-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* ---------- CTA flutuante "Agendar" (vitrine) ---------- */
+.cta-flutuante {
+  position: fixed;
+  left: 14px;
+  bottom: 78px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  color: #0a0a0a;
+  border-radius: 99px;
+  padding: 12px 18px;
+  font-weight: 800;
+  font-size: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.cta-flutuante:active { transform: scale(0.97); }
+
+/* ---------- Depoimentos (vitrine) ---------- */
+.depo { padding: 14px 16px; }
+.depo__nota { color: #f5b301; letter-spacing: 2px; font-size: 13px; }
+.depo__txt { font-size: 13px; margin: 6px 0 8px; line-height: 1.45; }
+.depo__nome { font-size: 12px; color: var(--ink-muted); }
+
 /* ---------- Info rows ---------- */
 .info-row {
   display: flex;

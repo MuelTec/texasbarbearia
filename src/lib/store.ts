@@ -107,6 +107,18 @@ export interface Venda {
   criadoEm: string; // ISO
 }
 
+/** Pedido de lista de espera (cliente quer horário cheio) */
+export interface Espera {
+  id: string;
+  nome: string;
+  whatsapp: string;
+  /** preferência livre, ex.: 'Terça à tarde' */
+  preferencia?: string;
+  criadoEm: string; // ISO
+  /** 'aguardando' | 'avisado' (vaga liberada e cliente contatado) */
+  status: 'aguardando' | 'avisado';
+}
+
 /** Status possíveis de um AGENDAMENTO (escolhidos ao agendar/editar) */
 export type StatusAgendamento =
   | 'pendente'
@@ -353,6 +365,8 @@ export interface Data {
   clientes: Cliente[];
   /** estoque de produtos à venda no balcão */
   produtos: Produto[];
+  /** lista de espera de horários */
+  espera: Espera[];
   /** guia de caixa: abertura, saídas e histórico */
   caixa: Caixa;
   /** ocupações vindas do Firestore (disponibilidade pública) */
@@ -525,6 +539,7 @@ const DEFAULT: Data = {
   assinaturas: [],
   clientes: CLIENTES_SEED,
   produtos: [],
+  espera: [],
   slots: [],
   caixa: {
     aberto: false,

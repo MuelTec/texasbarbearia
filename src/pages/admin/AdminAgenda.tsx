@@ -12,6 +12,8 @@ import {
   Wallet,
   X,
   Check,
+  Hourglass,
+  MessageCircle,
 } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import {
@@ -497,11 +499,11 @@ function FormAgendamento({
    Página
    ============================================================ */
 export default function AdminAgenda() {
-  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos }, update] =
+  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos, espera }, update] =
     useStore();
 
   const agora = useMemo(() => new Date(), []);
-  const [aba, setAba] = useState<'hoje' | 'mes'>('hoje');
+  const [aba, setAba] = useState<'hoje' | 'mes' | 'espera'>('hoje');
   /** agendamento sendo fechado — mostra a oferta de produtos antes */
   const [fechando, setFechando] = useState<Agendamento | null>(null);
   const [mesSel, setMesSel] = useState({
@@ -513,6 +515,10 @@ export default function AdminAgenda() {
     modo: 'novo' | 'editar';
     inicial?: Agendamento;
   } | null>(null);
+  /** formulário da lista de espera */
+  const [espNome, setEspNome] = useState('');
+  const [espWhats, setEspWhats] = useState('');
+  const [espPref, setEspPref] = useState('');
 
   /* ---------- listas ---------- */
   const doDia = (d: Date) =>
@@ -708,6 +714,17 @@ export default function AdminAgenda() {
           <CalendarRange size={15} /> Mês
         </button>
         <button
+          className={aba === 'espera' ? 'ag-tab is-on' : 'ag-tab'}
+          onClick={() => setAba('espera')}
+        >
+          <Hourglass size={15} /> Espera
+          {espera.length > 0 && (
+            <span className="badge" style={{ marginLeft: 6 }}>
+              {espera.filter((e) => e.status === 'aguardando').length}
+            </span>
+          )}
+        </button>
+        <button
           className="btn btn--sm ag-novo"
           onClick={() => setForm({ modo: 'novo' })}
         >
@@ -891,6 +908,153 @@ export default function AdminAgenda() {
                   onExcluir={excluirAgendamento}
                 />
               ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ================= LISTA DE ESPERA ================= */}
+      {aba === 'espera' && (
+        <>
+          <div className="ag-cab">
+            <div>
+              <b className="ag-cab__data">Lista de espera</b>
+              <div className="muted" style={{ fontSize: 12 }}>
+                {espera.filter((e) => e.status === 'aguardando').length} aguardando ·{' '}
+                {espera.filter((e) => e.status === 'avisado').length} avisado(s)
+              </div>
+            </div>
+          </div>
+
+          <div className="card" style={{ marginBottom: 12 }}>
+            <b style={{ fontSize: 14 }}>Adicionar cliente</b>
+            <div className="field" style={{ marginTop: 10 }}>
+              <label>Nome *</label>
+              <input
+                value={espNome}
+                onChange={(e) => setEspNome(e.target.value)}
+                placeholder="Nome completo"
+              />
+            </div>
+            <div className="field">
+              <label>WhatsApp *</label>
+              <input
+                value={espWhats}
+                onChange={(e) => setEspWhats(e.target.value)}
+                placeholder="(99) 99999-9999"
+                inputMode="tel"
+              />
+            </div>
+            <div className="field">
+              <label>Preferência</label>
+              <input
+                value={espPref}
+                onChange={(e) => setEspPref(e.target.value)}
+                placeholder="Ex.: Terça à tarde"
+              />
+            </div>
+            <button
+              className="btn"
+              disabled={!espNome.trim() || espWhats.replace(/\D/g, '').length < 10}
+              onClick={() => {
+                update((d) => ({
+                  ...d,
+                  espera: [
+                    ...d.espera,
+                    {
+                      id: uid(),
+                      nome: espNome.trim(),
+                      whatsapp: espWhats.trim(),
+                      preferencia: espPref.trim() || undefined,
+                      criadoEm: new Date().toISOString(),
+                      status: 'aguardando' as const,
+                    },
+                  ],
+                }));
+                setEspNome('');
+                setEspWhats('');
+                setEspPref('');
+              }}
+            >
+              <Plus size={15} /> Entrar na lista
+            </button>
+          </div>
+
+          {espera.length === 0 ? (
+            <div className="card dash-empty">Ninguém na lista de espera.</div>
+          ) : (
+            <div className="ag-lista">
+              {[...espera]
+                .sort((a, b) =>
+                  a.status === b.status
+                    ? b.criadoEm.localeCompare(a.criadoEm)
+                    : a.status === 'aguardando'
+                    ? -1
+                    : 1
+                )
+                .map((e) => {
+                  const zap = whatsLink(e.whatsapp);
+                  const zapAviso = zap
+                    ? `${zap}?text=${encodeURIComponent(
+                        `Oi, ${e.nome.split(' ')[0]}! Abrimos um horário na Texas e lembrei que você queria agendar 😄 ${
+                          e.preferencia ? `(sua preferência: ${e.preferencia})` : ''
+                        } Quer o horário?`
+                      )}`
+                    : '';
+                  return (
+                    <div className="dash-row" key={e.id}>
+                      <span className="dash-row__main">
+                        <b>{e.nome}</b>
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          {e.whatsapp}
+                          {e.preferencia ? ` · ${e.preferencia}` : ''}
+                        </span>
+                      </span>
+                      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                        <span
+                          className={
+                            e.status === 'aguardando'
+                              ? 'badge badge--off'
+                              : 'badge'
+                          }
+                        >
+                          {e.status === 'aguardando' ? 'aguardando' : 'avisado'}
+                        </span>
+                        {zapAviso && e.status === 'aguardando' && (
+                          <a
+                            className="btn btn--sm"
+                            href={zapAviso}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Avisar que abriu horário"
+                            onClick={() =>
+                              update((d) => ({
+                                ...d,
+                                espera: d.espera.map((x) =>
+                                  x.id === e.id ? { ...x, status: 'avisado' as const } : x
+                                ),
+                              }))
+                            }
+                          >
+                            <MessageCircle size={14} /> Avisar
+                          </a>
+                        )}
+                        <button
+                          className="cli-remove"
+                          aria-label="Remover da lista"
+                          onClick={() =>
+                            update((d) => ({
+                              ...d,
+                              espera: d.espera.filter((x) => x.id !== e.id),
+                            }))
+                          }
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
             </div>
           )}
         </>
