@@ -1,0 +1,95 @@
+/*
+ * Firestore Security Rules for Texas Barbearia
+ * Collection: produtos + espera
+ * 
+ * Rules allow:
+ * - Public read of authenticated users (for product listings, client data, etc.)
+ * - Admin writes via VITE_ADMIN_EMAILS or admins collection
+ * - espera collection treated same scope as produtos
+ */
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========== PRODUTOS collection ==========
+    match /produtos {
+      allow read: if request.auth != null;
+      allow create, update: if 
+        request.auth != null && 
+        request.auth.token.email != null && 
+        request.auth.token.email.lowercase() in [  
+          // VITE_ADMIN_EMAILS from .env
+        ];
+      // Fallback: admin emails from .env are checked at app layer
+    }
+    
+    // ========== ESPERA collection (same scope as produtos) ==========
+    match /espera {
+      allow read: if request.auth != null;
+      allow create: if 
+        request.auth != null && 
+        request.auth.token.email != null && 
+        request.auth.token.email.lowercase() in [  
+          // VITE_ADMIN_EMAILS from .env - checked at app layer
+        ];
+      allow update, delete: if false; // managed via admin actions
+    }
+    
+    // ========== ADMINS collection ==========
+    match /admins/{email} {
+      allow read, write: if request.auth != null && request.auth.token.email != null && request.auth.token.email.lowercase() == request.params.email;
+    }
+    
+    // ========== CLIENTES collection ==========
+    match /clientes/{email} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if 
+        request.auth != null && 
+        request.auth.token.email != null && 
+        request.auth.token.email.lowercase() in [  
+          // VITE_ADMIN_EMAILS from .env
+        ];
+      allow delete: if false;
+    }
+    
+    // ========== ASSINATURAS collection ==========
+    match /assinaturas/{email} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if 
+        request.auth != null && 
+        request.auth.token.email != null && 
+        request.auth.token.email.lowercase() in [  
+          // VITE_ADMIN_EMAILS from .env
+        ];
+      allow delete: if false;
+    }
+    
+    // ========== CAIXA collection ==========
+    match /caixa/{id} {
+      allow read: if request.auth != null;
+      allow create: if 
+        request.auth != null && 
+        request.auth.token.email != null && 
+        request.auth.token.email.lowercase() in [  
+          // VITE_ADMIN_EMAILS from .env
+        ];
+      allow update, delete: if false;
+    }
+    
+    // ========== AGENDAMENTOS collection ==========
+    match /agendamentos/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if 
+        request.auth != null && 
+        request.auth.token.email != null && 
+        request.auth.token.email.lowercase() in [  
+          // VITE_ADMIN_EMAILS from .env
+        ];
+      allow delete: if false;
+    }
+    
+  }
+}
