@@ -55,6 +55,33 @@ ok(semData.ok.length === 1 && semData.ok[0].data === null, 'sem coluna Data → 
 // 8. arquivo vazio
 ok(parseCaixaCSV('').erros.length === 1, 'vazio → erro');
 
+// 9. relatório GestãoBLZ (título + resumo no topo, detalhamento com ',')
+const gestao = parseCaixaCSV(
+  [
+    'RELATÓRIO DE CAIXA - GESTÃOBLZ',
+    'Período:,23/12/2026',
+    'Total Entradas:,100.00',
+    '',
+    'RESUMO CONSOLIDADO',
+    'Saldo Final:,100.00',
+    '',
+    'DETALHAMENTO DE MOVIMENTAÇÕES',
+    'Data,Hora,Tipo,Categoria,Descrição,Cliente,Profissional,Forma Pagamento,Valor',
+    '23/12/2026,11:23,entrada,venda,"Comanda #011 - Fabiano Teixeira Lanoa","Fabiano Teixeira Lanoa","Lucas Silva",PIX,+40.00',
+    '23/12/2026,11:24,entrada,venda,"Comanda #013 - Cliente novo","Cliente novo","Lucas Silva",PIX,+60.00',
+    '23/12/2026,14:00,saida,despesa,"Compra de álcool","-","Lucas Silva",Dinheiro,-25.50',
+  ].join('\n')
+);
+ok(gestao.erros.length === 0, 'GestãoBLZ sem erros');
+ok(gestao.ok.length === 3, 'GestãoBLZ: 3 movimentações (resumo ignorado)');
+ok(gestao.ok[0].valor === 40 && gestao.ok[0].tipo === 'entrada', 'GestãoBLZ: +40.00 → entrada');
+ok(gestao.ok[2].valor === 25.5 && gestao.ok[2].tipo === 'saida', 'GestãoBLZ: -25.50 → saida');
+ok(gestao.ok[0].data === '2026-12-23' && gestao.ok[0].hora === '11:23', 'GestãoBLZ: data + hora');
+ok(
+  gestao.ok[0].descricao === 'Comanda #011 - Fabiano Teixeira Lanoa',
+  'GestãoBLZ: descrição entre aspas'
+);
+
 console.log(
   falhas === 0
     ? '\nTudo certo.'

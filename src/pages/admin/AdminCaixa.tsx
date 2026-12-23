@@ -414,7 +414,7 @@ export default function AdminCaixa() {
           (erros.length > 8 ? `\n… e mais ${erros.length - 8} problema(s)` : '')
       );
     }
-    // entrada → suplemento, saida → despesa; a data do arquivo vira criadoEm
+    // entrada → suplemento, saida → despesa; a data/hora do arquivo vira criadoEm
     const agora = new Date().toISOString();
     update((d) => {
       const sup = [...d.caixa.suplementos];
@@ -424,7 +424,8 @@ export default function AdminCaixa() {
           id: uid(),
           descricao: m.descricao,
           valor: m.valor,
-          criadoEm: m.data ? `${m.data}T12:00:00.000Z` : agora,
+          // sem Z = horário local, como o brlHora exibe
+          criadoEm: m.data ? `${m.data}T${m.hora ?? '12:00'}:00` : agora,
         };
         (m.tipo === 'entrada' ? sup : sai).unshift(mov);
       }
