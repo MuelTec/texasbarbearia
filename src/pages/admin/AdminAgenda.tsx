@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   CalendarRange,
@@ -313,8 +313,16 @@ function FormAgendamento({
   }, [inicial]);
 
   const opcoesPag = useMemo(() => {
+    // "Pacote" (pagar com plano) só pra cliente com plano ativo
+    const temPlano =
+      statusCliente({ whatsapp: whats, nome }, assinaturas) === 'plano';
     const base = formas
-      .filter((f) => f.ativo && PAG_IDS.includes(f.id))
+      .filter(
+        (f) =>
+          f.ativo &&
+          PAG_IDS.includes(f.id) &&
+          (f.id !== 'pacote' || temPlano)
+      )
       .map((f) => ({ id: f.id, nome: f.nome }));
     if (inicial && !base.some((b) => b.id === inicial.pagamento))
       base.unshift({
@@ -323,7 +331,7 @@ function FormAgendamento({
       });
     if (!base.length) base.push({ id: 'pix', nome: 'Pix' });
     return base;
-  }, [formas, inicial]);
+  }, [formas, inicial, whats, nome, assinaturas]);
 
   /* status do cliente (derivado) — aparece enquanto se preenche */
   const temDado =
@@ -331,6 +339,12 @@ function FormAgendamento({
   const stCli = STATUS_CLIENTE[
     statusCliente({ whatsapp: whats, nome }, assinaturas)
   ];
+
+  // "Pacote" marcado e a opção sumiu (plano sem vigência) → volta pra Pix
+  useEffect(() => {
+    if (pag === 'pacote' && !opcoesPag.some((o) => o.id === 'pacote'))
+      setPag('pix');
+  }, [pag, opcoesPag]);
 
   const salvar = () => {
     if (!nome.trim()) return setErro('Informe o nome do cliente.');

@@ -1,43 +1,60 @@
 import { useState } from 'react';
-import { Package, Tag, Plus, Minus } from 'lucide-react';
+import { Package, Tag, Plus, Minus, Camera } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import {
-  useStore,
-  uid,
-  fmtBRL,
-  type Produto,
-} from '../../lib/store';
+import { useStore, uid, fmtBRL, type Produto } from '../../lib/store';
 import { precoEfetivo } from '../../lib/estoque';
+import { miniFoto } from '../../lib/foto';
+
+/** '49.9' → '49,90' / 5 → '5' (exibição pt-BR nos campos de valor) */
+const numBR = (v: number, casas = 2) =>
+  v.toFixed(casas).replace(/\.?0+$/, (m) => (m.includes('.') ? '' : m)) ||
+  '0';
+/** '49,90' | '49.90' | '1.234,56' → número (vazio/lixo vira 0) */
+const parseNum = (s: string) => {
+  let t = s.trim();
+  // com vírgula: ponto é milhar (1.234,56 → 1234.56); sem vírgula: ponto é decimal
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(t);
+  return Number.isFinite(n) ? n : 0;
+};
 
 /**
  * ESTOQUE — produtos à venda no balcão (creme, minoxidil, pomada…).
- * Adicionar / editar / remover, promoção e estoque com +/− rápido.
+ * Adicionar / editar / remover, promoção, foto e estoque com +/− rápido.
  * A venda em si acontece ao finalizar um agendamento (oferece os produtos).
  */
 export default function AdminEstoque() {
   const [data, update] = useStore();
   const [edit, setEdit] = useState<Produto | null>(null);
+  const [fotoErro, setFotoErro] = useState('');
+  // campos numéricos como TEXTO durante a edição: começa vazio (não "0"),
+  // apaga de verdade e "05" não acontece — parse na hora de salvar
+  const [txt, setTxt] = useState({ preco: '', promo: '', estoque: '' });
 
-  const novo = (): Produto => ({
-    id: uid(),
-    nome: '',
-    preco: 0,
-    promo: 0,
-    estoque: 1,
-  });
+  const abrir = (p: Produto) => {
+    setEdit(p);
+    setFotoErro('');
+    setTxt({
+      preco: p.preco ? numBR(p.preco) : '',
+      promo: p.promo ? numBR(p.promo) : '',
+      estoque: p.estoque ? String(p.estoque) : '',
+    });
+  };
+
+  const novo = () =>
+    abrir({ id: uid(), nome: '', preco: 0, promo: 0, estoque: 0 });
 
   const save = () => {
     if (!edit || !edit.nome.trim()) return;
+    const preco = Math.max(0, parseNum(txt.preco));
+    const promo = Math.max(0, parseNum(txt.promo));
     const limpo: Produto = {
       ...edit,
       nome: edit.nome.trim(),
-      preco: Math.max(0, edit.preco),
+      preco,
       // promoção só vale se for menor que o preço normal
-      promo:
-        edit.promo && edit.promo > 0 && edit.promo < edit.preco
-          ? edit.promo
-          : undefined,
-      estoque: Math.max(0, Math.floor(edit.estoque)),
+      promo: promo > 0 && promo < preco ? promo : undefined,
+      estoque: Math.max(0, Math.floor(parseNum(txt.estoque))),
     };
     update((d) => {
       const existe = d.produtos.some((x) => x.id === limpo.id);
@@ -73,7 +90,7 @@ export default function AdminEstoque() {
         venda é oferecida ao finalizar um agendamento
       </p>
 
-      <button className="btn" onClick={() => setEdit(novo())}>
+      <button className="btn" onClick={novo}>
         + Novo produto
       </button>
 
@@ -93,21 +110,21 @@ export default function AdminEstoque() {
             <div className="field" style={{ flex: 1 }}>
               <label>Preço (R$)</label>
               <input
-                type="number"
-                min={0}
-                step={0.5}
-                value={edit.preco}
-                onChange={(e) => setEdit({ ...edit, preco: Number(e.target.value) })}
+                type="text"
+                inputMode="decimal"
+                placeholder="Ex.: 49,90"
+                value={txt.preco}
+                onChange={(e) => setTxt({ ...txt, preco: e.target.value })}
               />
             </div>
             <div className="field" style={{ flex: 1 }}>
               <label>Estoque (unidades)</label>
               <input
-                type="number"
-                min={0}
-                step={1}
-                value={edit.estoque}
-                onChange={(e) => setEdit({ ...edit, estoque: Number(e.target.value) })}
+                type="text"
+                inputMode="numeric"
+                placeholder="Ex.: 10"
+                value={txt.estoque}
+                onChange={(e) => setTxt({ ...txt, estoque: e.target.value })}
               />
             </div>
           </div>
@@ -126,16 +143,81 @@ export default function AdminEstoque() {
               (opcional)
             </label>
             <input
-              type="number"
-              min={0}
-              step={0.5}
-              placeholder="Preço promo (0 = sem promoção)"
-              value={edit.promo ?? 0}
-              onChange={(e) => setEdit({ ...edit, promo: Number(e.target.value) })}
+              type="text"
+              inputMode="decimal"
+              placeholder="Preço promo (0 ou vazio = sem promoção)"
+              value={txt.promo}
+              onChange={(e) => setTxt({ ...txt, promo: e.target.value })}
             />
             <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
               Vale só quando for menor que o preço normal. Ex.: R$ 49,90 por R$
               39,90.
+            </p>
+          </div>
+
+          <div
+            className="field"
+            style={{
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border)',
+              borderRadius: 10,
+              padding: 12,
+            }}
+          >
+            <label style={{ marginBottom: 8 }}>
+              <Camera size={14} style={{ verticalAlign: '-2px' }} /> Foto do
+              produto (opcional)
+            </label>
+            <div className="foto-pick">
+              {edit.foto ? (
+                <img className="thumb thumb--lg" src={edit.foto} alt="" />
+              ) : (
+                <div
+                  className="thumb thumb--lg center muted"
+                  style={{ display: 'grid', placeItems: 'center', fontSize: 20 }}
+                >
+                  <Camera size={22} />
+                </div>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+                <label className="btn btn--ghost btn--sm" style={{ cursor: 'pointer' }}>
+                  {edit.foto ? 'Trocar foto' : 'Escolher foto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      try {
+                        setFotoErro('');
+                        setEdit({ ...edit, foto: await miniFoto(f) });
+                      } catch (err) {
+                        setFotoErro(
+                          err instanceof Error ? err.message : 'Falha ao ler a imagem.'
+                        );
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {edit.foto && (
+                  <button
+                    className="btn btn--danger btn--sm"
+                    onClick={() => setEdit({ ...edit, foto: undefined })}
+                  >
+                    Remover foto
+                  </button>
+                )}
+              </div>
+            </div>
+            {fotoErro && (
+              <p style={{ color: 'var(--danger)', fontSize: 12, margin: '8px 0 0' }}>
+                {fotoErro}
+              </p>
+            )}
+            <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
+              Aparece na lista do estoque e na oferta ao finalizar o
+              atendimento.
             </p>
           </div>
 
@@ -163,7 +245,11 @@ export default function AdminEstoque() {
             <div className="card" key={p.id} style={{ marginBottom: 10, padding: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ minWidth: 0, display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <Package size={18} className="muted" style={{ flex: '0 0 auto' }} />
+                  {p.foto ? (
+                    <img className="thumb" src={p.foto} alt="" />
+                  ) : (
+                    <Package size={18} className="muted" style={{ flex: '0 0 auto' }} />
+                  )}
                   <div>
                     <b>{p.nome}</b>
                     <div className="muted" style={{ fontSize: 12 }}>
@@ -219,7 +305,7 @@ export default function AdminEstoque() {
                 </button>
                 <button
                   className="btn btn--ghost btn--sm"
-                  onClick={() => setEdit(p)}
+                  onClick={() => abrir(p)}
                   style={{ marginLeft: 8 }}
                 >
                   Editar

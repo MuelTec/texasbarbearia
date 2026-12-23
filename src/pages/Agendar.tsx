@@ -142,6 +142,25 @@ export default function Agendar() {
   // txid do Pix no passo de pagamento (fixo por sessão do formulário)
   const [txidPix] = useState(() => novoTxid('TX'));
 
+  // Status de plano do cliente digitado (debounce, igual ao badge do cadastro)
+  const [stPub, setStPub] = useState<StatusCliente | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const t = window.setTimeout(() => {
+      void statusPlanoPub(nome, whats).then((s) => {
+        if (vivo) setStPub(s);
+      });
+    }, 350);
+    return () => {
+      vivo = false;
+      window.clearTimeout(t);
+    };
+  }, [nome, whats]);
+  // Pagamento "Pacote / plano" some se o plano deixar de estar ativo
+  useEffect(() => {
+    if (pagamento === 'pacote' && stPub !== 'plano') setPagamento(null);
+  }, [pagamento, stPub]);
+
   const ativos = useMemo(() => servicos.filter((s) => s.ativo), [servicos]);
   const servico = ativos.find((s) => s.id === servicoId) ?? null;
   const dur = servico?.duracaoMin ?? 30;
@@ -625,7 +644,9 @@ export default function Agendar() {
                   IDS_VALIDOS.includes(f.id) &&
                   f.ativo &&
                   !SO_PAINEL.includes(f.id) &&
-                  (!exigeAdiantado || f.id === 'pix')
+                  (!exigeAdiantado || f.id === 'pix') &&
+                  // "Pacote / plano fechado" só pra quem tem plano ativo
+                  (f.id !== 'pacote' || stPub === 'plano')
               )
               .map((f) => {
                 const Ico = ICO_PAG[f.id] ?? CreditCard;

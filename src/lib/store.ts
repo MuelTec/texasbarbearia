@@ -94,6 +94,8 @@ export interface Produto {
   promo?: number;
   /** unidades em estoque */
   estoque: number;
+  /** mini foto (dataURL redimensionada) — igual aos serviços */
+  foto?: string;
 }
 
 /** Venda de produto — baixa no estoque + entrada no caixa */
