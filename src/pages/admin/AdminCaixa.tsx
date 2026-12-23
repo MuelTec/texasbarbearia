@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Wallet,
   Lock,
@@ -22,9 +22,11 @@ import {
   FileText,
   PiggyBank,
   FileDown,
+  FileUp,
 } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import { baixarCSV } from '../../lib/csv';
+import { parseCaixaCSV } from '../../lib/caixa-import';
 import {
   useStore,
   fmtBRL,
@@ -205,6 +207,7 @@ export default function AdminCaixa() {
   const [saldoIni, setSaldoIni] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const [lancAbertos, setLancAbertos] = useState(false);
+  const arquivoRef = useRef<HTMLInputElement>(null);
 
   /* ---------- nome da forma (catálogo do painel) ---------- */
   const nomeDe = (id: string) =>
@@ -397,6 +400,42 @@ export default function AdminCaixa() {
       },
     }));
     setConfirmando(false);
+  };
+
+  /* ---------- importar lançamentos do caixa em CSV ---------- */
+  const importarArquivo = async (file: File) => {
+    if (!/\.(csv|txt)$/i.test(file.name)) return alert('Só arquivos .csv ou .txt.');
+    if (file.size > 1_000_000) return alert('Arquivo muito grande (máx. 1 MB).');
+    const { ok, erros } = parseCaixaCSV(await file.text());
+    if (!ok.length) {
+      return alert(
+        'Nada importado.\n\n' +
+          (erros.slice(0, 8).join('\n') || 'arquivo vazio') +
+          (erros.length > 8 ? `\n… e mais ${erros.length - 8} problema(s)` : '')
+      );
+    }
+    // entrada → suplemento, saida → despesa; a data do arquivo vira criadoEm
+    const agora = new Date().toISOString();
+    update((d) => {
+      const sup = [...d.caixa.suplementos];
+      const sai = [...d.caixa.saidas];
+      for (const m of ok) {
+        const mov: CaixaMov = {
+          id: uid(),
+          descricao: m.descricao,
+          valor: m.valor,
+          criadoEm: m.data ? `${m.data}T12:00:00.000Z` : agora,
+        };
+        (m.tipo === 'entrada' ? sup : sai).unshift(mov);
+      }
+      return { ...d, caixa: { ...d.caixa, suplementos: sup, saidas: sai } };
+    });
+    alert(
+      `Importado: ${ok.length} lançamento(s) — ` +
+        `${ok.filter((m) => m.tipo === 'entrada').length} entrada(s), ` +
+        `${ok.filter((m) => m.tipo === 'saida').length} saída(s).` +
+        (erros.length ? `\n\nIgnorado(s): ${erros.length} linha(s)\n${erros.slice(0, 6).join('\n')}` : '')
+    );
   };
 
   /* ---------- relatório de caixa em CSV (sessão atual + histórico) ---------- */
@@ -828,13 +867,37 @@ export default function AdminCaixa() {
         <h2 className="section-title" style={{ marginBottom: 0 }}>
           <Receipt size={15} /> Histórico de fechamentos
         </h2>
-        <button
-          className="btn btn--ghost btn--sm"
-          onClick={exportarRelatorio}
-          title="Baixar relatório de caixa em CSV (sessão atual + histórico)"
-        >
-          <FileDown size={14} /> Exportar relatório
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {caixa.aberto && (
+            <>
+              <input
+                ref={arquivoRef}
+                type="file"
+                accept=".csv,.txt"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void importarArquivo(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                className="btn btn--ghost btn--sm"
+                onClick={() => arquivoRef.current?.click()}
+                title="Importar lançamentos em CSV (colunas Descricao, Valor, Tipo — entrada ou saida)"
+              >
+                <FileUp size={14} /> Importar CSV
+              </button>
+            </>
+          )}
+          <button
+            className="btn btn--ghost btn--sm"
+            onClick={exportarRelatorio}
+            title="Baixar relatório de caixa em CSV (sessão atual + histórico)"
+          >
+            <FileDown size={14} /> Exportar relatório
+          </button>
+        </div>
       </div>
       <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
         {caixa.historico.length === 0 ? (
