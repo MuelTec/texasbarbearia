@@ -85,6 +85,26 @@ export interface Cliente {
   status: string;
 }
 
+/** Produto à venda no balcão (estoque do painel) */
+export interface Produto {
+  id: string;
+  nome: string;
+  preco: number;
+  /** preço promocional (ausente/0 = sem promoção) */
+  promo?: number;
+  /** unidades em estoque */
+  estoque: number;
+}
+
+/** Venda de produto — baixa no estoque + entrada no caixa */
+export interface Venda {
+  id: string;
+  descricao: string; // ex.: '2x Creme Minoxidil'
+  valor: number;
+  metodo: string; // id da forma de pagamento
+  criadoEm: string; // ISO
+}
+
 /** Status possíveis de um AGENDAMENTO (escolhidos ao agendar/editar) */
 export type StatusAgendamento =
   | 'pendente'
@@ -308,6 +328,8 @@ export interface Caixa {
   suplementos: CaixaMov[];
   /** retiradas de dinheiro (banco / cofre) */
   sangrias: CaixaMov[];
+  /** vendas de produto (estoque → caixa) */
+  vendas?: Venda[];
   historico: CaixaFechamento[];
 }
 
@@ -327,6 +349,8 @@ export interface Data {
   assinaturas: Assinatura[];
   /** base real de clientes (CSV importado) */
   clientes: Cliente[];
+  /** estoque de produtos à venda no balcão */
+  produtos: Produto[];
   /** guia de caixa: abertura, saídas e histórico */
   caixa: Caixa;
   /** ocupações vindas do Firestore (disponibilidade pública) */
@@ -498,6 +522,7 @@ const DEFAULT: Data = {
   agendamentos: [],
   assinaturas: [],
   clientes: CLIENTES_SEED,
+  produtos: [],
   slots: [],
   caixa: {
     aberto: false,

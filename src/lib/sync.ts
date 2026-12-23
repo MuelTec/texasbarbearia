@@ -48,7 +48,8 @@ type CampoArray =
   | 'slots'
   | 'agendamentos'
   | 'assinaturas'
-  | 'clientes';
+  | 'clientes'
+  | 'produtos';
 
 interface Alvo {
   campo: CampoArray;
@@ -69,6 +70,7 @@ const COLECOES: Alvo[] = [
   { campo: 'agendamentos', nome: 'agendamentos', adminOnly: true, seed: true },
   { campo: 'assinaturas', nome: 'assinaturas', adminOnly: true, seed: true },
   { campo: 'clientes', nome: 'clientes', adminOnly: true, seed: true },
+  { campo: 'produtos', nome: 'produtos', adminOnly: true, seed: true },
 ];
 
 type DocNome = 'config' | 'caixa';

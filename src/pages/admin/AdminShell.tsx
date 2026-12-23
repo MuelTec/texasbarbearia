@@ -11,6 +11,7 @@ import {
   Settings,
   MessageCircle,
   Bell,
+  Boxes,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ const TABS: { to: string; label: string; end?: boolean; ico: LucideIcon }[] = [
   { to: '/admin/agenda', label: 'Agenda', ico: CalendarDays },
   { to: '/admin/clientes', label: 'Clientes', ico: Users },
   { to: '/admin/caixa', label: 'Caixa', ico: Wallet },
+  { to: '/admin/estoque', label: 'Estoque', ico: Boxes },
   { to: '/admin/servicos', label: 'Serviços', ico: Scissors },
   { to: '/admin/planos', label: 'Planos', ico: Star },
   { to: '/admin/pagamentos', label: 'Pagamentos', ico: CreditCard },

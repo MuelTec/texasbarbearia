@@ -37,6 +37,8 @@ import {
   mesmoDia,
   primeiroDaSemana,
 } from '../../lib/slots';
+import { aplicarVenda } from '../../lib/estoque';
+import { OferecerProdutos } from '../../components/OferecerProdutos';
 
 /* ============================================================
    Agenda do painel
@@ -481,11 +483,13 @@ function FormAgendamento({
    Página
    ============================================================ */
 export default function AdminAgenda() {
-  const [{ agendamentos, servicos, assinaturas, formasPagamento }, update] =
+  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos }, update] =
     useStore();
 
   const agora = useMemo(() => new Date(), []);
   const [aba, setAba] = useState<'hoje' | 'mes'>('hoje');
+  /** agendamento sendo fechado — mostra a oferta de produtos antes */
+  const [fechando, setFechando] = useState<Agendamento | null>(null);
   const [mesSel, setMesSel] = useState({
     y: agora.getFullYear(),
     m: agora.getMonth(),
@@ -562,13 +566,48 @@ export default function AdminAgenda() {
     setAba('hoje');
   };
 
-  const mudarStatus = (a: Agendamento, novo: StatusAgendamento) =>
+  const aplicarStatus = (a: Agendamento, novo: StatusAgendamento) =>
     update((d) => ({
       ...d,
       agendamentos: d.agendamentos.map((x) =>
         x.id === a.id ? { ...x, status: novo } : x
       ),
     }));
+
+  // Antes de fechar (finalizada) oferece os produtos do estoque — se houver
+  // algum com estoque; senão finaliza direto como sempre.
+  const temOferta = produtos.some((p) => p.estoque > 0);
+  const mudarStatus = (a: Agendamento, novo: StatusAgendamento) => {
+    if (novo === 'finalizada' && a.status !== 'finalizada' && temOferta) {
+      setFechando(a);
+      return;
+    }
+    aplicarStatus(a, novo);
+  };
+
+  const fecharSemVenda = () => {
+    if (!fechando) return;
+    aplicarStatus(fechando, 'finalizada');
+    setFechando(null);
+  };
+
+  const concluirComVenda = (
+    itens: { produtoId: string; qtd: number }[],
+    metodo: string
+  ) => {
+    if (!fechando) return;
+    const alvo = fechando;
+    update((d) => {
+      const comVenda = aplicarVenda(d, itens, metodo);
+      return {
+        ...comVenda,
+        agendamentos: comVenda.agendamentos.map((x) =>
+          x.id === alvo.id ? { ...x, status: 'finalizada' as const } : x
+        ),
+      };
+    });
+    setFechando(null);
+  };
 
   // Excluir remove o agendamento e o sync apaga também o doc `slots` no
   // Firestore (o diff local→remoto cobre admin). Confirmacao antes.
@@ -841,6 +880,15 @@ export default function AdminAgenda() {
             </div>
           )}
         </>
+      )}
+
+      {/* ================= OFERECE PRODUTOS (antes de fechar) ================= */}
+      {fechando && (
+        <OferecerProdutos
+          nomeCliente={fechando.nome}
+          onConcluir={concluirComVenda}
+          onPular={fecharSemVenda}
+        />
       )}
 
       {/* ================= FORMULÁRIO ================= */}

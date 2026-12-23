@@ -20,6 +20,7 @@ import AdminServicos from './pages/admin/AdminServicos';
 import AdminPlanos from './pages/admin/AdminPlanos';
 import AdminPagamentos from './pages/admin/AdminPagamentos';
 import AdminAgenda from './pages/admin/AdminAgenda';
+import AdminEstoque from './pages/admin/AdminEstoque';
 import AdminConfig from './pages/admin/AdminConfig';
 
 /** Guarda de rota /admin/* — só role admin (com Firebase) */
@@ -109,6 +110,7 @@ export default function App() {
         <Route path="/admin/servicos" element={<RequireAdmin><AdminServicos /></RequireAdmin>} />
         <Route path="/admin/planos" element={<RequireAdmin><AdminPlanos /></RequireAdmin>} />
         <Route path="/admin/pagamentos" element={<RequireAdmin><AdminPagamentos /></RequireAdmin>} />
+        <Route path="/admin/estoque" element={<RequireAdmin><AdminEstoque /></RequireAdmin>} />
         <Route path="/admin/config" element={<RequireAdmin><AdminConfig /></RequireAdmin>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -235,6 +235,12 @@ export default function AdminCaixa() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [assinaturas, sessaoIni]
   );
+  /** vendas de produto desde a abertura (estoque → caixa) */
+  const entradasVd = useMemo(
+    () => (caixa.vendas ?? []).filter((v) => emSessao(v.criadoEm)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [caixa.vendas, sessaoIni]
+  );
 
   /** total recebido por forma de pagamento */
   const porMetodo = useMemo(() => {
@@ -242,8 +248,9 @@ export default function AdminCaixa() {
     for (const a of entradasAg)
       m[a.pagamento] = (m[a.pagamento] ?? 0) + a.preco;
     for (const a of entradasAss) m.pix = (m.pix ?? 0) + a.valor; // planos são Pix
+    for (const v of entradasVd) m[v.metodo] = (m[v.metodo] ?? 0) + v.valor;
     return m;
-  }, [entradasAg, entradasAss]);
+  }, [entradasAg, entradasAss, entradasVd]);
 
   const totalEntradas = Object.entries(porMetodo)
     .filter(([id]) => ENTRA_NO_CAIXA(id))
@@ -308,9 +315,18 @@ export default function AdminCaixa() {
         when: a.criadoEm,
         entra: true,
       })),
+      ...entradasVd.map((v) => ({
+        id: `vd-${v.id}`,
+        nome: 'Venda no balcão',
+        desc: v.descricao,
+        metodo: v.metodo,
+        valor: v.valor,
+        when: v.criadoEm,
+        entra: ENTRA_NO_CAIXA(v.metodo),
+      })),
     ];
     return its.sort((a, b) => b.when.localeCompare(a.when));
-  }, [entradasAg, entradasAss]);
+  }, [entradasAg, entradasAss, entradasVd]);
 
   /* ---------- ações ---------- */
   const abrir = () => {
@@ -446,10 +462,11 @@ export default function AdminCaixa() {
     const Ico = ICO_METODO[id] ?? Banknote;
     const total = porMetodo[id] ?? 0;
     const qtd =
-      id === 'pix'
+      (id === 'pix'
         ? entradasAg.filter((a) => a.pagamento === 'pix').length +
           entradasAss.length
-        : entradasAg.filter((a) => a.pagamento === id).length;
+        : entradasAg.filter((a) => a.pagamento === id).length) +
+      entradasVd.filter((v) => v.metodo === id).length;
     const semCaixa = !ENTRA_NO_CAIXA(id);
     return (
       <div className="card caixa-metodo">
