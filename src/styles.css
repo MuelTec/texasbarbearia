@@ -15,7 +15,41 @@
   --radius: 14px;
   --max: 520px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* véu escuro sobre a foto de fundo (vitrine/agendar) */
+  --veil-1: rgba(10, 10, 10, 0.86);
+  --veil-2: rgba(10, 10, 10, 0.94);
+  color-scheme: dark;
 }
+
+/* ---------- Tema claro (toggle no AppBar e na topbar do painel) ----------
+   Só redeclara as variáveis — todo o resto do CSS já as usa. */
+html[data-tema='claro'] {
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --surface-2: #ececee;
+  --border: #dcdcdf;
+  --ink: #171717;
+  --ink-muted: #5f5f68;
+  --accent: #0a0a0a;
+  --accent-ink: #ffffff;
+  --veil-1: rgba(244, 244, 245, 0.87);
+  --veil-2: rgba(244, 244, 245, 0.94);
+  color-scheme: light;
+}
+
+/* Fundos fixos com rgba(10,10,10,…) que não passam pelas variáveis */
+html[data-tema='claro'] .appbar { background: rgba(244, 244, 245, 0.92); }
+html[data-tema='claro'] .tabbar { background: rgba(255, 255, 255, 0.95); }
+html[data-tema='claro'] .flow-actions {
+  background: linear-gradient(
+    to top,
+    rgba(244, 244, 245, 1) 62%,
+    rgba(244, 244, 245, 0.9) 85%,
+    rgba(244, 244, 245, 0)
+  );
+}
+html[data-tema='claro'] .cta-flutuante { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+html[data-tema='claro'] .toast { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
 
 * { box-sizing: border-box; }
 
@@ -531,44 +565,154 @@ button { font-family: inherit; }
 .dash-periodo .field { flex: 1; margin-bottom: 10px; }
 
 /* ---------- Painel: menu lateral (sempre visível) ---------- */
-.admin-layout { display: flex; align-items: flex-start; }
-/* o topo de celular não faz sentido com o menu na lateral */
+.admin-layout { display: block; }
+/* o topo público não faz sentido no painel */
 .admin-layout > .appbar { display: none; }
 .admin-layout .admin-nav,
 .admin-layout .admin-mail { display: none; }
-.admin-side {
+
+/* ---------- Topbar do painel ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  /* PWA iOS: começa abaixo da status bar */
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  background: rgba(10, 10, 10, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+html[data-tema='claro'] .topbar { background: rgba(244, 244, 245, 0.92); }
+.topbar__ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.topbar__ico:hover { background: var(--surface-2); }
+.topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.topbar__brand img {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+.topbar__brand span {
   display: flex;
   flex-direction: column;
+  line-height: 1.05;
+  font-weight: 800;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.topbar__brand small {
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+.topbar__spacer { flex: 1; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.15s ease;
+}
+.theme-toggle:hover { background: var(--surface-2); }
+.theme-toggle:active { transform: scale(0.92); }
+
+/* ---------- Drawer lateral (abre/fecha suave) ---------- */
+.drawer-backdrop {
   position: fixed;
-  /* PWA iOS (status bar preta + home indicator): fica entre as duas */
-  top: env(safe-area-inset-top, 0px);
-  bottom: env(safe-area-inset-bottom, 0px);
+  inset: 0;
+  z-index: 75;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.3s ease, visibility 0s 0.3s;
+}
+.drawer-backdrop.is-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.3s ease;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
   left: 0;
-  z-index: 60;
-  width: 68px;
+  z-index: 80;
+  width: min(300px, 86vw);
+  display: flex;
+  flex-direction: column;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 14px
+    calc(14px + env(safe-area-inset-bottom, 0px));
   background: var(--surface);
   border-right: 1px solid var(--border);
-  padding: 18px 10px;
-  overflow: hidden;
-  /* reveal + expansão */
-  transition: transform 0.28s ease, width 0.24s ease, box-shadow 0.24s ease;
-  will-change: transform;
-}
-.admin-side--hidden { transform: translateX(-100%); }
-/* expande no mouse em cima (ou aberta no toque) e mostra os nomes */
-.admin-side:hover,
-.admin-side.is-open {
-  width: 244px;
-  padding: 22px 16px;
   box-shadow: 12px 0 36px rgba(0, 0, 0, 0.5);
+  transform: translateX(-102%);
+  visibility: hidden;
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 0.32s;
+}
+.drawer.is-open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer-backdrop { transition: none; }
 }
 .admin-side__brand {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0;
+  justify-content: flex-start;
+  gap: 10px;
   min-height: 44px;
-  margin-bottom: 16px;
+  margin-bottom: 4px;
   padding: 0;
   border: 0;
   background: none;
@@ -593,11 +737,6 @@ button { font-family: inherit; }
   font-size: 16px;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  /* colapsado: o texto não ocupa espaço — assim só a logo fica
-     no rail e ela centraliza de verdade */
-  width: 0;
-  overflow: hidden;
-  white-space: nowrap;
 }
 .admin-side__brand small {
   display: block;
@@ -640,62 +779,13 @@ button { font-family: inherit; }
   white-space: nowrap;
 }
 .container--wide { max-width: 1180px; }
-/* conteúdo começa depois do rail (68px) */
 /* min-width:0 — sem isso o container não encolhe abaixo do min-content
    dos filhos e a página transborda no celular (406px em viewport 390) */
 .admin-layout > .container {
-  margin-left: 68px;
   min-width: 0;
-  /* PWA iOS: conteúdo começa abaixo da status bar e termina acima do home indicator */
-  padding-top: env(safe-area-inset-top, 0px);
+  /* PWA iOS: termina acima do home indicator (o topo a topbar já resolve) */
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  transition: margin-left 0.28s ease;
 }
-/* rail escondido (reveal): o conteúdo ocupa a tela inteira.
-   especificidade 0,3,0 pra vencer o margin-left da media query de baixo */
-.admin-layout .admin-side--hidden ~ .container { margin-left: 0; }
-
-/* --- colapsado: rótulos invisíveis --- */
-.admin-side__brand span,
-.admin-side__mail,
-.admin-side__label {
-  opacity: 0;
-  transition: opacity 0.16s ease 0.06s;
-}
-.admin-side__label {
-  width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.admin-side__nav a { justify-content: center; padding: 10px 0; }
-.admin-side__foot { align-items: center; }
-.admin-side__foot .btn { padding: 8px 6px; font-size: 14px; }
-
-/* --- expandido: nomes + botões confortáveis --- */
-.admin-side:hover .admin-side__brand,
-.admin-side.is-open .admin-side__brand {
-  justify-content: flex-start;
-  gap: 10px;
-  margin-bottom: 22px;
-}
-.admin-side:hover .admin-side__brand span,
-.admin-side.is-open .admin-side__brand span,
-.admin-side:hover .admin-side__mail,
-.admin-side.is-open .admin-side__mail,
-.admin-side:hover .admin-side__label,
-.admin-side.is-open .admin-side__label {
-  opacity: 1;
-  width: auto;
-}
-.admin-side:hover .admin-side__nav a,
-.admin-side.is-open .admin-side__nav a {
-  justify-content: flex-start;
-  padding: 10px 12px;
-}
-.admin-side:hover .admin-side__foot,
-.admin-side.is-open .admin-side__foot { align-items: stretch; }
-.admin-side:hover .admin-side__foot .btn,
-.admin-side.is-open .admin-side__foot .btn { padding: 8px 14px; font-size: 16px; }
 
 /* ---------- Painel: KPIs estilo CRM ---------- */
 .kpi-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -1401,15 +1491,6 @@ button { font-family: inherit; }
     align-items: center;
     min-height: 44px;
   }
-
-  /* rodapé da sidebar do painel (Sair) */
-  .admin-side__foot .btn { padding: 14px 6px; }
-  .admin-side:hover .admin-side__foot .btn,
-  .admin-side.is-open .admin-side__foot .btn { padding: 14px 14px; }
-
-  /* rail mais fino em tela pequena (iPhone 15 Pro = 393px): 40px de logo + 8px de cada lado */
-  .admin-side { width: 56px; padding: 18px 8px; }
-  .admin-layout > .container { margin-left: 56px; }
 
   /* KPIs: 3 colunas fixas espremiam os valores em 393px (cards de 91px) */
   .dash-grid, .dash-grid--3 { grid-template-columns: minmax(0, 1fr); }

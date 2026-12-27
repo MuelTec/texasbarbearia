@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { asset } from '../lib/asset';
 import { useAuth } from '../lib/auth';
+import { ThemeToggle } from './ThemeToggle';
 
 /**
  * Cabeçalho com logo + nome.
@@ -29,6 +30,7 @@ export function AppBar() {
             Painel
           </Link>
         )}
+        <ThemeToggle />
       </div>
     </header>
   );

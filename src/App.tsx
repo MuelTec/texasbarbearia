@@ -103,7 +103,7 @@ export default function App() {
           className="bg-fundo"
           style={{
             backgroundImage:
-              `linear-gradient(rgba(10,10,10,0.86), rgba(10,10,10,0.94)), ` +
+              `linear-gradient(var(--veil-1), var(--veil-2)), ` +
               `url(${asset('img/bg-premium.jpg')})`,
           }}
         />

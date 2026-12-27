@@ -1,7 +1,9 @@
 /* Texas Barbearia — service worker (cache do shell + offline)
    Todos os caminhos são RELATIVOS ao próprio sw.js, então funciona tanto em
-   github.io/texasbarbearia/ quanto na raiz de texasbarbearia.com. */
-const CACHE = 'texas-v3';
+   github.io/texasbarbearia/ quanto na raiz de texasbarbearia.com.
+   shortcut: assets SEM hash (boot.js, sw.js) ficam presos no cache-first;
+   a cada alteração neles, bump o CACHE acima pra revalidar. */
+const CACHE = 'texas-v4';
 const BASE = new URL('./', self.location).href; // ex.: .../texasbarbearia/
 const SHELL = [
   './',

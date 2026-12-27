@@ -16,7 +16,8 @@ export function salvarMeuAgendamento(id: string) {
   } catch {}
 }
 
-const lerIds = (): string[] => {
+/** Ids dos agendamentos feitos neste aparelho (compartilhado com MeusHorários) */
+export const lerIds = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '[]');
   } catch {

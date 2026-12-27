@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -12,12 +12,14 @@ import {
   MessageCircle,
   Bell,
   Boxes,
+  Menu,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { asset } from '../../lib/asset';
 import { useStore } from '../../lib/store';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import {
   aoChegarAgendamento,
   avisarNovoAgendamento,
@@ -40,10 +42,10 @@ const TABS: { to: string; label: string; end?: boolean; ico: LucideIcon }[] = [
 ];
 
 /**
- * Shell do painel: menu lateral fixo em todas as telas.
- * - Colapsado (68px, só ícones); expande no hover mostrando os nomes.
- * - Efeito Reveal: some ao rolar pra baixo, volta ao subir.
- * - No toque (sem mouse), toque na logo expande/recolhe.
+ * Shell do painel: topbar fixa + drawer lateral (todos os tamanhos de tela).
+ * - Topbar fina com hambúrguer, logo, tema e sair.
+ * - Drawer desliza da esquerda com backdrop; fecha no toque no fundo, no X
+ *   ou ao navegar. `prefers-reduced-motion` desliga as transições no CSS.
  */
 export function AdminShell({
   title,
@@ -54,8 +56,8 @@ export function AdminShell({
 }) {
   const { user, logout } = useAuth();
   const nav = useNavigate();
-  const sideRef = useRef<HTMLElement>(null);
   const [data] = useStore();
+  const [menu, setMenu] = useState(false);
 
   /* ---------- avisos de novo agendamento ---------- */
   const [avisos, setAvisos] = useState<AvisoAgendamento[]>([]);
@@ -94,31 +96,13 @@ export function AdminShell({
   const msgZap = (a: AvisoAgendamento) =>
     `Olá! Novo agendamento na Texas Barbearia: ${a.nome} — ${a.servicoNome} em ${quando(a.inicio)}.`;
 
-  /* ---------- efeito Reveal ---------- */
+  /* ---------- drawer aberto: trava a rolagem do fundo ---------- */
   useEffect(() => {
-    const el = sideRef.current;
-    if (!el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let last = window.scrollY;
-    let escondida = false;
-    const aplicar = (esconder: boolean) => {
-      if (esconder === escondida) return;
-      escondida = esconder;
-      el.classList.toggle('admin-side--hidden', esconder);
+    document.body.style.overflow = menu ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
     };
-
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (y <= 48) aplicar(false);
-      else if (y > last + 6) aplicar(true); // rolando pra baixo: esconde
-      else if (y < last - 6) aplicar(false); // rolando pra cima: revela
-      last = y;
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [menu]);
 
   const sair = async () => {
     await logout();
@@ -131,6 +115,7 @@ export function AdminShell({
       to={t.to}
       end={t.end}
       title={t.label}
+      onClick={() => setMenu(false)}
       className={({ isActive }) => (isActive ? 'is-active' : undefined)}
     >
       <span className="admin-ico">
@@ -142,25 +127,73 @@ export function AdminShell({
 
   return (
     <div className="admin-layout">
-      {/* ---- Menu lateral (sempre) ---- */}
-      <aside
-        ref={sideRef}
-        className="admin-side"
-        aria-label="Menu do painel"
-      >
+      {/* ---- Topbar ---- */}
+      <header className="topbar">
         <button
           type="button"
-          className="admin-side__brand"
+          className="topbar__ico"
+          aria-label="Abrir menu"
+          aria-expanded={menu}
+          onClick={() => setMenu(true)}
+        >
+          <Menu size={22} />
+        </button>
+        <button
+          type="button"
+          className="topbar__brand"
           aria-label="Ir para a vitrine"
           title="Voltar pra vitrine"
           onClick={() => nav('/')}
         >
           <img src={asset('logo.jpg')} alt="" />
           <span>
-            Painel
-            <small>Texas Barbearia</small>
+            Texas
+            <small>Barbearia</small>
           </span>
         </button>
+        <div className="topbar__spacer" />
+        <ThemeToggle />
+        <button className="btn btn--ghost btn--sm" onClick={sair}>
+          Sair
+        </button>
+      </header>
+
+      {/* ---- Drawer (todos os tamanhos de tela) ---- */}
+      <div
+        className={`drawer-backdrop ${menu ? 'is-on' : ''}`}
+        onClick={() => setMenu(false)}
+        aria-hidden="true"
+      />
+      <aside
+        className={`drawer ${menu ? 'is-open' : ''}`}
+        aria-label="Menu do painel"
+        aria-hidden={!menu}
+      >
+        <div className="drawer__head">
+          <button
+            type="button"
+            className="admin-side__brand"
+            aria-label="Ir para a vitrine"
+            onClick={() => {
+              setMenu(false);
+              nav('/');
+            }}
+          >
+            <img src={asset('logo.jpg')} alt="" />
+            <span>
+              Painel
+              <small>Texas Barbearia</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="topbar__ico"
+            aria-label="Fechar menu"
+            onClick={() => setMenu(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
 
         <nav className="admin-side__nav">{TABS.map(item)}</nav>
 

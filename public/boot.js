@@ -1,7 +1,15 @@
 /* Boot do head — roda antes do React (CSP script-src 'self' exige arquivo externo).
-   1. força HTTPS · 2. corrige deep-link do SPA · 3. guarda de instalação PWA */
+   0. aplica o tema salvo · 1. força HTTPS · 2. corrige deep-link do SPA · 3. guarda de instalação PWA */
 (function () {
   var loc = window.location;
+
+  // 0. Tema (claro/escuro) antes do primeiro paint — sem valor salvo = escuro
+  try {
+    var tema = localStorage.getItem('tema');
+    if (tema === 'claro' || tema === 'escuro') {
+      document.documentElement.dataset.tema = tema;
+    }
+  } catch (e) {}
 
   // 1. Força HTTPS (GitHub Pages já redireciona na maior parte das vezes;
   //    isto cobre o caso raro de servir http:// puro). Local dev fica de fora.
