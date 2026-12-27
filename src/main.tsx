@@ -25,11 +25,14 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Remove o boot screen quando o React pinta a primeira vez
+// Mantém a tela de carregamento animada no mínimo 6s (animação de abertura);
+// se o React demorar mais que isso, sai assim que pintar
 requestAnimationFrame(() => {
   const boot = document.getElementById('boot');
-  if (boot) {
+  if (!boot) return;
+  const espera = Math.max(0, 6000 - performance.now());
+  setTimeout(() => {
     boot.style.opacity = '0';
-    setTimeout(() => boot.remove(), 450);
-  }
+    setTimeout(() => boot.remove(), 600);
+  }, espera);
 });

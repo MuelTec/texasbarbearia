@@ -540,12 +540,12 @@ button { font-family: inherit; }
   display: flex;
   flex-direction: column;
   position: fixed;
-  top: 0;
+  /* PWA iOS (status bar preta + home indicator): fica entre as duas */
+  top: env(safe-area-inset-top, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
   left: 0;
   z-index: 60;
   width: 68px;
-  height: 100vh;
-  height: 100dvh;
   background: var(--surface);
   border-right: 1px solid var(--border);
   padding: 18px 10px;
@@ -643,7 +643,14 @@ button { font-family: inherit; }
 /* conteúdo começa depois do rail (68px) */
 /* min-width:0 — sem isso o container não encolhe abaixo do min-content
    dos filhos e a página transborda no celular (406px em viewport 390) */
-.admin-layout > .container { margin-left: 68px; min-width: 0; transition: margin-left 0.28s ease; }
+.admin-layout > .container {
+  margin-left: 68px;
+  min-width: 0;
+  /* PWA iOS: conteúdo começa abaixo da status bar e termina acima do home indicator */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transition: margin-left 0.28s ease;
+}
 /* rail escondido (reveal): o conteúdo ocupa a tela inteira.
    especificidade 0,3,0 pra vencer o margin-left da media query de baixo */
 .admin-layout .admin-side--hidden ~ .container { margin-left: 0; }
@@ -1088,7 +1095,7 @@ button { font-family: inherit; }
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink-muted);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
@@ -1110,7 +1117,7 @@ button { font-family: inherit; }
   margin-bottom: 12px;
 }
 .ag-cab__data {
-  font-size: 18px;
+  font-size: 20px;
   text-transform: capitalize;
 }
 .ag-resumo { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1122,7 +1129,7 @@ button { font-family: inherit; }
   border: 1px solid var(--border);
   border-radius: 99px;
   background: var(--surface-2);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1130,7 +1137,7 @@ button { font-family: inherit; }
 
 .ag-mes-nav { display: flex; align-items: center; gap: 10px; }
 .ag-mes-nav b {
-  font-size: 18px;
+  font-size: 20px;
   min-width: 150px;
   text-align: center;
 }
@@ -1154,8 +1161,8 @@ button { font-family: inherit; }
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
-.ag-linha__hora b { font-size: 19px; }
-.ag-linha__hora small { font-size: 14px; color: var(--ink-muted); }
+.ag-linha__hora b { font-size: 21px; }
+.ag-linha__hora small { font-size: 15px; color: var(--ink-muted); }
 .ag-linha__corpo { min-width: 0; }
 .ag-linha__topo {
   display: flex;
@@ -1167,7 +1174,7 @@ button { font-family: inherit; }
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--ink-muted);
   margin-top: 5px;
 }
@@ -1186,7 +1193,7 @@ button { font-family: inherit; }
   color: var(--ink);
   border-radius: 8px;
   padding: 7px 8px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   max-width: 180px;
@@ -1204,7 +1211,7 @@ button { font-family: inherit; }
   display: inline-block;
   padding: 3px 9px;
   border-radius: 99px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1225,12 +1232,14 @@ button { font-family: inherit; }
 /* ---------- calendário do mês ---------- */
 .ag-cal {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* minmax(0,1fr): senão o min-content dos chips "10:30" estoura o grid
+     em 393px (7 colunas de ~40px) e a página rola pra direita */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
 }
 .ag-cal__head {
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   color: var(--ink-muted);
   text-transform: uppercase;
@@ -1243,6 +1252,7 @@ button { font-family: inherit; }
   gap: 5px;
   min-height: 78px;
   padding: 6px;
+  overflow: hidden;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -1268,12 +1278,12 @@ button { font-family: inherit; }
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   background: var(--surface-2);
 }
 .ag-dia__qtd {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--ink-muted);
 }
@@ -1283,7 +1293,7 @@ button { font-family: inherit; }
   gap: 3px;
 }
 .ag-chip {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   border: 1px solid;
   border-radius: 6px;
@@ -1299,7 +1309,7 @@ button { font-family: inherit; }
   gap: 10px;
   flex-wrap: wrap;
   margin: 12px 0 4px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-muted);
 }
 .ag-legenda__i { display: inline-flex; align-items: center; gap: 5px; }
@@ -1347,7 +1357,7 @@ button { font-family: inherit; }
   font-size: 18px;
 }
 .ag-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
-.ag-erro { color: var(--danger); font-size: 15px; margin: 4px 0 0; }
+.ag-erro { color: var(--danger); font-size: 16px; margin: 4px 0 0; }
 .ag-form__acoes {
   display: flex;
   justify-content: flex-end;
@@ -1357,7 +1367,8 @@ button { font-family: inherit; }
 
 /* ---------- responsivo ---------- */
 @media (max-width: 700px) {
-  .ag-linha { grid-template-columns: 54px minmax(0, 1fr); }
+  /* coluna da hora precisa caber "10:30" a 21px (mesma do desktop) */
+  .ag-linha { grid-template-columns: 62px minmax(0, 1fr); }
   .ag-linha__acoes {
     grid-column: 1 / -1;
     justify-content: flex-start;
@@ -1365,7 +1376,7 @@ button { font-family: inherit; }
   .ag-sel { max-width: none; flex: 1; }
   .ag-cal { gap: 4px; }
   .ag-dia { min-height: 66px; padding: 4px; }
-  .ag-chip { font-size: 12px; padding: 1px 2px; }
+  .ag-chip { font-size: 13px; padding: 1px 2px; }
   .ag-grid2 { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -1402,4 +1413,15 @@ button { font-family: inherit; }
 
   /* KPIs: 3 colunas fixas espremiam os valores em 393px (cards de 91px) */
   .dash-grid, .dash-grid--3 { grid-template-columns: minmax(0, 1fr); }
+
+  /* abas da agenda: 3 cabem em uma linha em 393px */
+  .ag-tab { padding: 8px 9px; gap: 6px; }
+
+  /* calendário do mês: 7 colunas de ~42px cabem sem estourar a página */
+  .ag-cal { gap: 2px; }
+  .ag-dia { min-height: 58px; padding: 2px; }
+  .ag-dia__topo { gap: 3px; }
+  .ag-dia__n { width: 19px; height: 19px; font-size: 14px; }
+  .ag-dia__qtd { font-size: 11px; }
+  .ag-chip { font-size: 11px; padding: 0 1px; }
 }
