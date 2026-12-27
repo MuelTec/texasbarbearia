@@ -100,7 +100,7 @@ export default function Vitrine() {
             return (
               <div className="info-row" key={cod}>
                 <span className="info-row__k">{label}</span>
-                <span className="info-row__v" style={{ fontSize: 14 }}>{texto}</span>
+                <span className="info-row__v" style={{ fontSize: 16 }}>{texto}</span>
               </div>
             );
           })}
@@ -133,7 +133,7 @@ export default function Vitrine() {
           </a>
         </div>
 
-        <p className="center muted" style={{ fontSize: 15, margin: '28px 0 16px' }}>
+        <p className="center muted" style={{ fontSize: 17, margin: '28px 0 16px' }}>
           Instale o app: toque em <b>Compartilhar → Adicionar à Tela de Início</b>
         </p>
       </main>

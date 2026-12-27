@@ -100,7 +100,7 @@ button { font-family: inherit; }
   padding: 18px;
 }
 .section-title {
-  font-size: 15px;
+  font-size: 17px;
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--ink-muted);
@@ -123,19 +123,19 @@ button { font-family: inherit; }
   margin-bottom: 18px;
 }
 .hero h1 {
-  font-size: 33px;
+  font-size: 35px;
   margin: 0 0 6px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.hero__tag { color: var(--ink-muted); font-size: 17px; margin: 0; }
+.hero__tag { color: var(--ink-muted); font-size: 19px; margin: 0; }
 .hero__meta {
   display: flex;
   justify-content: center;
   gap: 14px;
   flex-wrap: wrap;
   margin-top: 14px;
-  font-size: 15px;
+  font-size: 17px;
   color: var(--ink-muted);
 }
 .hero__meta span { display: inline-flex; gap: 5px; align-items: center; }
@@ -166,16 +166,16 @@ button { font-family: inherit; }
   border-radius: 99px;
   padding: 12px 18px;
   font-weight: 800;
-  font-size: 17px;
+  font-size: 19px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 .cta-flutuante:active { transform: scale(0.97); }
 
 /* ---------- Depoimentos (vitrine) ---------- */
 .depo { padding: 14px 16px; }
-.depo__nota { color: #f5b301; letter-spacing: 2px; font-size: 16px; }
-.depo__txt { font-size: 16px; margin: 6px 0 8px; line-height: 1.45; }
-.depo__nome { font-size: 15px; color: var(--ink-muted); }
+.depo__nota { color: #f5b301; letter-spacing: 2px; font-size: 18px; }
+.depo__txt { font-size: 18px; margin: 6px 0 8px; line-height: 1.45; }
+.depo__nome { font-size: 17px; color: var(--ink-muted); }
 
 /* ---------- Info rows ---------- */
 .info-row {
@@ -183,7 +183,7 @@ button { font-family: inherit; }
   justify-content: space-between;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 17px;
+  font-size: 19px;
 }
 .info-row:last-child { border-bottom: none; }
 .info-row__k { color: var(--ink-muted); }
@@ -247,7 +247,7 @@ button { font-family: inherit; }
 .field { margin-bottom: 14px; }
 .field label {
   display: block;
-  font-size: 15px;
+  font-size: 17px;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--ink-muted);
@@ -336,7 +336,7 @@ button { font-family: inherit; }
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.cal__nav b { font-size: 18px; letter-spacing: 0.04em; }
+.cal__nav b { font-size: 20px; letter-spacing: 0.04em; }
 
 .cal {
   display: grid;
@@ -345,7 +345,7 @@ button { font-family: inherit; }
 }
 .cal__head {
   text-align: center;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -360,7 +360,7 @@ button { font-family: inherit; }
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.1s ease;
@@ -393,7 +393,7 @@ button { font-family: inherit; }
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -455,7 +455,7 @@ button { font-family: inherit; }
 }
 .carrossel__nome {
   display: block;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.25;
   height: 2.5em;               /* 2 linhas no máximo */
@@ -463,7 +463,7 @@ button { font-family: inherit; }
 }
 .carrossel__preco {
   display: block;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   margin-top: 3px;
 }
@@ -1211,7 +1211,7 @@ button { font-family: inherit; }
   display: inline-block;
   padding: 3px 9px;
   border-radius: 99px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;

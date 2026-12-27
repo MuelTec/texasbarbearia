@@ -108,13 +108,13 @@ function LinhaCadastro({ whatsapp, nome }: { whatsapp: string; nome: string }) {
   const meta = STATUS_CLIENTE[st];
   return (
     <div className="ag-st-cli" style={{ margin: '-4px 0 14px' }}>
-      <span className="muted" style={{ fontSize: 15 }}>
+      <span className="muted" style={{ fontSize: 17 }}>
         Seu cadastro:
       </span>
       <span className={`cli-st ${meta.cls}`} title="Status automático do cadastro">
         {meta.label}
       </span>
-      <span className="muted" style={{ fontSize: 14 }}>
+      <span className="muted" style={{ fontSize: 16 }}>
         atualização automática
       </span>
     </div>
@@ -301,8 +301,8 @@ export default function Agendar() {
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <CircleCheckBig size={48} color="#22c55e" />
             </div>
-            <h1 style={{ fontSize: 25, margin: '8px 0 4px' }}>Horário reservado!</h1>
-            <p className="muted" style={{ fontSize: 17 }}>
+            <h1 style={{ fontSize: 27, margin: '8px 0 4px' }}>Horário reservado!</h1>
+            <p className="muted" style={{ fontSize: 19 }}>
               {ok.servicoNome} · {fmtBRL(ok.preco)}
             </p>
             <div className="mt">
@@ -372,7 +372,7 @@ export default function Agendar() {
                 </a>
               );
             })()}
-            <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>
+            <p className="muted" style={{ fontSize: 16, marginTop: 10 }}>
               Cancelamento{' '}
               {config.janelaCancelamento === 'livre'
                 ? 'livre'
@@ -397,7 +397,7 @@ export default function Agendar() {
             <div key={p} className={`steps__item ${i <= passo ? 'is-active' : ''}`} />
           ))}
         </div>
-        <h1 style={{ fontSize: 25, margin: '4px 0 2px' }}>
+        <h1 style={{ fontSize: 27, margin: '4px 0 2px' }}>
           {passo + 1}. {PASSOS[passo]}
         </h1>
 
@@ -438,7 +438,7 @@ export default function Agendar() {
                     {s.foto && <img className="thumb" src={s.foto} alt="" />}
                     <div>
                       <b>{s.nome}</b>
-                      <div className="muted" style={{ fontSize: 15 }}>
+                      <div className="muted" style={{ fontSize: 17 }}>
                         {s.duracaoMin} min
                         {promo && (
                           <span style={{ marginLeft: 8, color: ativa ? '#22c55e' : undefined }}>
@@ -451,7 +451,7 @@ export default function Agendar() {
                   </div>
                   <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {ativa && (
-                      <div className="muted" style={{ fontSize: 15, textDecoration: 'line-through' }}>
+                      <div className="muted" style={{ fontSize: 17, textDecoration: 'line-through' }}>
                         {fmtBRL(s.preco)}
                       </div>
                     )}
@@ -459,7 +459,7 @@ export default function Agendar() {
                       {fmtBRL(hojePreco)}
                     </b>
                     {promo && !ativa && (
-                      <div className="muted" style={{ fontSize: 14 }}>
+                      <div className="muted" style={{ fontSize: 16 }}>
                         no {diaNome}: {fmtBRL(s.precoPromo!)}
                       </div>
                     )}
@@ -473,7 +473,7 @@ export default function Agendar() {
         {/* ---------- 2. HORÁRIO ---------- */}
         {passo === 1 && servico && (
           <>
-            <p className="muted" style={{ fontSize: 16, marginBottom: 4 }}>
+            <p className="muted" style={{ fontSize: 18, marginBottom: 4 }}>
               <b>{servico.nome}</b> · {servico.duracaoMin} min · {fmtBRL(total)}
               {promoAtiva && <span style={{ color: '#22c55e' }}> (promo hoje)</span>}
             </p>
@@ -535,7 +535,7 @@ export default function Agendar() {
                   );
                 })}
               </div>
-              <p className="muted" style={{ fontSize: 14, margin: '10px 0 0' }}>
+              <p className="muted" style={{ fontSize: 16, margin: '10px 0 0' }}>
                 Dias em tom mais fraco = sem horário livre (fechado, lotado ou já
                 passou).
               </p>
@@ -563,7 +563,7 @@ export default function Agendar() {
               ))}
             </div>
             {dataSel && slots.some((s) => !s.disponivel) && (
-              <p className="muted" style={{ fontSize: 14 }}>
+              <p className="muted" style={{ fontSize: 16 }}>
                 Horários em tom mais fraco = ocupados ou já passaram.
               </p>
             )}
@@ -573,7 +573,7 @@ export default function Agendar() {
         {/* ---------- 3. SEUS DADOS ---------- */}
         {passo === 2 && (
           <>
-            <p className="muted mb" style={{ fontSize: 16 }}>
+            <p className="muted mb" style={{ fontSize: 18 }}>
               {user ? (
                 <>Logado como <b>{user.email}</b> — confirme seus dados.</>
               ) : (
@@ -622,12 +622,12 @@ export default function Agendar() {
               />
             </div>
             {!user && (
-              <p className="muted" style={{ fontSize: 15 }}>
+              <p className="muted" style={{ fontSize: 17 }}>
                 Quer salvar seu histórico?{' '}
                 <b>Entre com Google</b> em “Meus horários” depois.
               </p>
             )}
-            {erro && <p style={{ color: 'var(--danger)', fontSize: 16 }}>{erro}</p>}
+            {erro && <p style={{ color: 'var(--danger)', fontSize: 18 }}>{erro}</p>}
           </>
         )}
 
@@ -640,7 +640,7 @@ export default function Agendar() {
                 style={{ padding: 14, borderColor: 'var(--danger)' }}
               >
                 <b>Pagamento antecipado obrigatório</b>
-                <div className="muted" style={{ fontSize: 16, marginTop: 4 }}>
+                <div className="muted" style={{ fontSize: 18, marginTop: 4 }}>
                   Você tem {faltas} falta(s) registrada(s) — para agendar, o
                   pagamento deve ser feito agora pelo Pix.
                 </div>
@@ -668,13 +668,13 @@ export default function Agendar() {
               </div>
               <div className="info-row">
                 <span className="info-row__k">Total</span>
-                <span className="info-row__v" style={{ fontSize: 21 }}>
+                <span className="info-row__v" style={{ fontSize: 23 }}>
                   {fmtBRL(total)}
                 </span>
               </div>
             </div>
 
-            <p className="muted mb" style={{ fontSize: 16 }}>
+            <p className="muted mb" style={{ fontSize: 18 }}>
               Escolha a forma de pagamento:
             </p>
 
@@ -713,7 +713,7 @@ export default function Agendar() {
                     <Ico size={22} />
                     <div>
                       <b>{f.nome}</b>
-                      <div className="muted" style={{ fontSize: 15 }}>
+                      <div className="muted" style={{ fontSize: 17 }}>
                         {DESC_PAG[f.id] ?? f.obs}
                       </div>
                     </div>
@@ -732,7 +732,7 @@ export default function Agendar() {
               />
             )}
 
-            <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
+            <p className="muted" style={{ fontSize: 16, marginTop: 12 }}>
               Cancelamento: {config.janelaCancelamento === 'livre' ? 'livre' : `até ${config.janelaCancelamento}h antes`}
               {config.acaoCancelamento === 'estorno'
                 ? ' · depois disso há estorno'
