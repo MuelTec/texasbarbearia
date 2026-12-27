@@ -331,6 +331,14 @@ export const metodosDe = (f: CaixaFechamento): Record<string, number> => {
   };
 };
 
+/** Ajuste manual de estoque (entrada/saída fora de venda) — histórico */
+export interface MovEstoque {
+  id: string;
+  produto: string;
+  delta: number; // +entra / −sai
+  criadoEm: string; // ISO
+}
+
 /** Guia de caixa do painel */
 export interface Caixa {
   aberto: boolean;
@@ -344,6 +352,8 @@ export interface Caixa {
   sangrias: CaixaMov[];
   /** vendas de produto (estoque → caixa) */
   vendas?: Venda[];
+  /** ajustes manuais de estoque (+/−) — movimentação do painel */
+  movs?: MovEstoque[];
   historico: CaixaFechamento[];
 }
 

@@ -17,14 +17,14 @@ export default function Login() {
             height={72}
             style={{ borderRadius: '50%', marginBottom: 14 }}
           />
-          <h1 style={{ fontSize: 20, margin: '0 0 6px' }}>Entrar na Texas</h1>
-          <p className="muted mb" style={{ fontSize: 14 }}>
+          <h1 style={{ fontSize: 23, margin: '0 0 6px' }}>Entrar na Texas</h1>
+          <p className="muted mb" style={{ fontSize: 17 }}>
             Uma vez logado, você vê seus agendamentos e histórico.
           </p>
 
           {user ? (
             <>
-              <p className="mb" style={{ fontSize: 14 }}>
+              <p className="mb" style={{ fontSize: 17 }}>
                 Conectado como <b>{user.email}</b>
               </p>
               <button className="btn btn--ghost" onClick={logout}>
@@ -37,7 +37,7 @@ export default function Login() {
                 G · Continuar com Google
               </button>
               {demo && (
-                <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
+                <p className="muted" style={{ fontSize: 15, marginTop: 12 }}>
                   Disponível após configurar o Firebase (.env)
                 </p>
               )}

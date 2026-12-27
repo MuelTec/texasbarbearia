@@ -92,13 +92,13 @@ export function PixCobranca({
       style={{ padding: 16, borderColor: 'var(--accent)' }}
     >
       <div style={{ textAlign: 'center' }}>
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted" style={{ fontSize: 15 }}>
           {descricao}
         </div>
-        <div style={{ fontSize: 30, fontWeight: 800, margin: '4px 0 2px' }}>
+        <div style={{ fontSize: 33, fontWeight: 800, margin: '4px 0 2px' }}>
           {fmtBRL(valor)}
         </div>
-        <div className="muted" style={{ fontSize: 11 }}>
+        <div className="muted" style={{ fontSize: 14 }}>
           Pix com valor já preenchido
         </div>
       </div>
@@ -111,7 +111,7 @@ export function PixCobranca({
             borderRadius: 10,
             padding: 14,
             margin: '12px 0',
-            fontSize: 13,
+            fontSize: 16,
             textAlign: 'center',
           }}
         >
@@ -141,7 +141,7 @@ export function PixCobranca({
               readOnly
               value={payload}
               onFocus={(e) => e.currentTarget.select()}
-              style={{ fontSize: 12, fontFamily: 'monospace' }}
+              style={{ fontSize: 15, fontFamily: 'monospace' }}
             />
           </div>
           <button className="btn btn--ghost" onClick={copiar}>
@@ -156,7 +156,7 @@ export function PixCobranca({
             )}
           </button>
 
-          <p className="muted" style={{ fontSize: 12, margin: '12px 0 0' }}>
+          <p className="muted" style={{ fontSize: 15, margin: '12px 0 0' }}>
             Abra o app do seu banco → <b>Pix → Pagar com QR Code</b> ou{' '}
             <b>Copia e Cola</b>. Depois é só confirmar abaixo — o salão valida o
             recebimento no painel.

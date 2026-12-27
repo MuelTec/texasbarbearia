@@ -405,11 +405,11 @@ function FormAgendamento({
         />
         {temDado && (
           <div className="ag-st-cli">
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: 15 }}>
               Status do cliente:
             </span>
             <span className={`cli-st ${stCli.cls}`}>{stCli.label}</span>
-            <span className="muted" style={{ fontSize: 11 }}>
+            <span className="muted" style={{ fontSize: 14 }}>
               automático
             </span>
           </div>
@@ -738,7 +738,7 @@ export default function AdminAgenda() {
           <div className="ag-cab">
             <div>
               <b className="ag-cab__data">{dataLonga(agora)}</b>
-              <div className="muted" style={{ fontSize: 12 }}>
+              <div className="muted" style={{ fontSize: 15 }}>
                 {resHoje.total} agendamento(s) ·{' '}
                 {resHoje.confirmados} confirmado(s) ·{' '}
                 {resHoje.pendentes} aguardando · {resHoje.finalizados}{' '}
@@ -877,7 +877,7 @@ export default function AdminAgenda() {
           <h2 className="section-title">
             <CalendarDays size={15} /> {dataLonga(diaSel)}
             <span className="badge">{listaSel.length}</span>
-            <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+            <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>
               {resSel.total > 0
                 ? `${fmtBRL(resSel.receita)} previsto`
                 : ''}
@@ -919,7 +919,7 @@ export default function AdminAgenda() {
           <div className="ag-cab">
             <div>
               <b className="ag-cab__data">Lista de espera</b>
-              <div className="muted" style={{ fontSize: 12 }}>
+              <div className="muted" style={{ fontSize: 15 }}>
                 {espera.filter((e) => e.status === 'aguardando').length} aguardando ·{' '}
                 {espera.filter((e) => e.status === 'avisado').length} avisado(s)
               </div>
@@ -927,7 +927,7 @@ export default function AdminAgenda() {
           </div>
 
           <div className="card" style={{ marginBottom: 12 }}>
-            <b style={{ fontSize: 14 }}>Adicionar cliente</b>
+            <b style={{ fontSize: 17 }}>Adicionar cliente</b>
             <div className="field" style={{ marginTop: 10 }}>
               <label>Nome *</label>
               <input
@@ -1005,7 +1005,7 @@ export default function AdminAgenda() {
                     <div className="dash-row" key={e.id}>
                       <span className="dash-row__main">
                         <b>{e.nome}</b>
-                        <span className="muted" style={{ fontSize: 12 }}>
+                        <span className="muted" style={{ fontSize: 15 }}>
                           {e.whatsapp}
                           {e.preferencia ? ` · ${e.preferencia}` : ''}
                         </span>

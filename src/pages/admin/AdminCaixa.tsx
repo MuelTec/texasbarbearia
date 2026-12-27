@@ -143,7 +143,7 @@ function FormMov({
         </button>
       </div>
       {erro && (
-        <p style={{ color: 'var(--danger)', fontSize: 12, margin: '8px 0 0' }}>
+        <p style={{ color: 'var(--danger)', fontSize: 15, margin: '8px 0 0' }}>
           {erro}
         </p>
       )}
@@ -515,7 +515,7 @@ export default function AdminCaixa() {
         </div>
         <div
           className="dash-stat__v"
-          style={{ fontSize: 21, opacity: semCaixa ? 0.7 : 1 }}
+          style={{ fontSize: 24, opacity: semCaixa ? 0.7 : 1 }}
         >
           {fmtBRL(total)}
         </div>
@@ -533,10 +533,10 @@ export default function AdminCaixa() {
       {!caixa.aberto && (
         <div className="card caixa-head" style={{ marginTop: 6 }}>
           <div>
-            <b style={{ fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <b style={{ fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
               <Lock size={17} /> Caixa fechado
             </b>
-            <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+            <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>
               Abra o caixa para lançar saídas, suplementos e sangrias e
               acompanhar as entradas do dia.
             </p>
@@ -564,10 +564,10 @@ export default function AdminCaixa() {
         <>
           <div className="card caixa-head" style={{ marginTop: 6 }}>
             <div>
-              <b style={{ fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <b style={{ fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Unlock size={17} /> Caixa aberto
               </b>
-              <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+              <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>
                 desde {brlHora(caixa.abertoEm)} · saldo inicial{' '}
                 {fmtBRL(caixa.saldoInicial)}
               </p>
@@ -581,7 +581,7 @@ export default function AdminCaixa() {
               </button>
             ) : (
               <div className="caixa-confirma">
-                <span className="muted" style={{ fontSize: 12 }}>
+                <span className="muted" style={{ fontSize: 15 }}>
                   Fechar com <b>{fmtBRL(saldoCaixa)}</b> em caixa?
                 </span>
                 <button className="btn btn--sm" onClick={fechar}>
@@ -672,7 +672,7 @@ export default function AdminCaixa() {
             ))}
           </div>
           {totalFiado > 0 && (
-            <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
+            <p className="muted" style={{ fontSize: 15, margin: '8px 0 0' }}>
               <FileText size={13} style={{ verticalAlign: '-2px' }} /> Fiado de{' '}
               <b>{fmtBRL(totalFiado)}</b> fica <b>fora</b> do caixa — é dinheiro
               a receber.
@@ -719,7 +719,7 @@ export default function AdminCaixa() {
                             {nomeDe(l.metodo)}
                             {!l.entra ? ' · a receber' : ''}
                           </span>
-                          <b style={{ fontSize: 14 }}>{fmtBRL(l.valor)}</b>
+                          <b style={{ fontSize: 17 }}>{fmtBRL(l.valor)}</b>
                         </div>
                       </div>
                     );
@@ -738,7 +738,7 @@ export default function AdminCaixa() {
               <span className="info-row__k">
                 {aReceber.length} agendamento(s) · {fmtBRL(totalReceber)}
               </span>
-              <span className="info-row__v muted" style={{ fontSize: 12 }}>
+              <span className="info-row__v muted" style={{ fontSize: 15 }}>
                 futuro + confirmado
               </span>
             </div>
@@ -752,13 +752,13 @@ export default function AdminCaixa() {
                     <span className="dash-row__t">{brlHora(a.inicio)}</span>
                     <span className="dash-row__main">
                       <b>{a.nome}</b>
-                      <span className="muted" style={{ fontSize: 12 }}>
+                      <span className="muted" style={{ fontSize: 15 }}>
                         {a.servicoNome} · {nomeDe(a.pagamento)}
                       </span>
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <Ico size={14} />
-                      <b style={{ fontSize: 13 }}>{fmtBRL(a.preco)}</b>
+                      <b style={{ fontSize: 16 }}>{fmtBRL(a.preco)}</b>
                     </span>
                   </div>
                 );
@@ -912,14 +912,14 @@ export default function AdminCaixa() {
                 <span className="dash-row__t">{brlHora(f.fechadoEm)}</span>
                 <span className="dash-row__main">
                   <b>{fmtBRL(f.saldoFinal)}</b>
-                  <span className="muted" style={{ fontSize: 12 }}>
+                  <span className="muted" style={{ fontSize: 15 }}>
                     entradas {fmtBRL(f.entradas)} · saídas{' '}
                     {fmtBRL(f.saidas)} · suplementos{' '}
                     {fmtBRL(f.suplementos ?? 0)} · sangrias{' '}
                     {fmtBRL(f.sangrias ?? 0)} · inicial{' '}
                     {fmtBRL(f.saldoInicial)}
                   </span>
-                  <span className="muted" style={{ fontSize: 11 }}>
+                  <span className="muted" style={{ fontSize: 14 }}>
                     {linhas.length
                       ? linhas
                           .map(([id, v]) => `${nomeDe(id)} ${fmtBRL(v)}`)

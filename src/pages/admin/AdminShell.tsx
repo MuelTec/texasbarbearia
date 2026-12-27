@@ -173,9 +173,9 @@ export function AdminShell({
       </aside>
 
       <div className="container container--wide">
-        <h1 style={{ fontSize: 22, margin: '14px 0 4px' }}>{title}</h1>
+        <h1 style={{ fontSize: 25, margin: '14px 0 4px' }}>{title}</h1>
         {user && (
-          <p className="muted admin-mail" style={{ fontSize: 12, marginTop: 0 }}>
+          <p className="muted admin-mail" style={{ fontSize: 15, marginTop: 0 }}>
             {user.email}
           </p>
         )}

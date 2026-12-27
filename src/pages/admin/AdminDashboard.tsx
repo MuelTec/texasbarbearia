@@ -129,18 +129,18 @@ const TT = {
     background: '#141414',
     border: '1px solid #2a2a2a',
     borderRadius: 10,
-    fontSize: 12,
+    fontSize: 15,
     color: '#f5f5f5',
     boxShadow: '0 8px 24px rgba(0,0,0,.5)',
   },
-  labelStyle: { color: '#a3a3a3', fontSize: 11 },
+  labelStyle: { color: '#a3a3a3', fontSize: 14 },
   itemStyle: { color: '#f5f5f5' },
 };
 const TT_CURSOR = { ...TT, cursor: { stroke: '#525252', strokeDasharray: '3 3' } };
 
 const EIXO = {
   stroke: '#525252',
-  fontSize: 11,
+  fontSize: 14,
   tickLine: false as const,
   axisLine: false as const,
 };
@@ -562,10 +562,10 @@ export default function AdminDashboard() {
           <IcoSaudacao size={32} strokeWidth={1.6} />
         </div>
         <h2>{saudacao}!</h2>
-        <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>
+        <p className="muted" style={{ margin: '6px 0 0', fontSize: 16 }}>
           {dataExtenso}
         </p>
-        <p className="muted" style={{ margin: '4px 0 0', fontSize: 12 }}>
+        <p className="muted" style={{ margin: '4px 0 0', fontSize: 15 }}>
           Este é o resumo da Texas Barbearia.
         </p>
       </div>
@@ -779,7 +779,7 @@ export default function AdminDashboard() {
               <span className="dash-row__t">{hhmm(a.inicio)}</span>
               <span className="dash-row__main">
                 <b>{a.nome}</b>
-                <span className="muted" style={{ fontSize: 12 }}>
+                <span className="muted" style={{ fontSize: 15 }}>
                   {a.servicoNome} · {fmtBRL(a.preco)}
                 </span>
               </span>
@@ -790,7 +790,7 @@ export default function AdminDashboard() {
           ))
         )}
         {hojeInfo.doDia.length > 8 && (
-          <Link className="info-row__v" to="/admin/agenda" style={{ fontSize: 13 }}>
+          <Link className="info-row__v" to="/admin/agenda" style={{ fontSize: 16 }}>
             Ver todos na agenda →
           </Link>
         )}
@@ -810,7 +810,7 @@ export default function AdminDashboard() {
       />
       <div className="card" style={{ padding: 18 }}>
         <div className="dash-stat__k">Receita no período</div>
-        <div className="dash-stat__v" style={{ fontSize: 34 }}>
+        <div className="dash-stat__v" style={{ fontSize: 37 }}>
           {fmtBRL(receita.total)}
         </div>
         <div className="dash-stat__h">
@@ -866,7 +866,7 @@ export default function AdminDashboard() {
                   <div className="dash-row" key={`n-${c.id}`}>
                     <span className="dash-row__main">
                       <b>{c.nome}</b>
-                      <span className="muted" style={{ fontSize: 12 }}>
+                      <span className="muted" style={{ fontSize: 15 }}>
                         cadastro {fmtData(c.cadastro)} · {c.telefone}
                       </span>
                     </span>
@@ -877,7 +877,7 @@ export default function AdminDashboard() {
                   <div className="dash-row" key={`r-${c.id}`}>
                     <span className="dash-row__main">
                       <b>{c.nome}</b>
-                      <span className="muted" style={{ fontSize: 12 }}>
+                      <span className="muted" style={{ fontSize: 15 }}>
                         atividade {fmtData(c.ultimaAtiv)} · {c.telefone}
                       </span>
                     </span>
@@ -961,7 +961,7 @@ export default function AdminDashboard() {
               <div className="dash-row" key={`v-${a.id}`}>
                 <span className="dash-row__main">
                   <b>{a.nome}</b>
-                  <span className="muted" style={{ fontSize: 12 }}>
+                  <span className="muted" style={{ fontSize: 15 }}>
                     {a.planoNome} · vence {ddmmyyyy(vence)}
                   </span>
                 </span>
@@ -977,7 +977,7 @@ export default function AdminDashboard() {
                 <div className="dash-row" key={`a-${a.id}`}>
                   <span className="dash-row__main">
                     <b>{a.nome}</b>
-                    <span className="muted" style={{ fontSize: 12 }}>
+                    <span className="muted" style={{ fontSize: 15 }}>
                       {a.planoNome} · {fmtBRL(a.valor)}/mês ·{' '}
                       {new Date(a.criadoEm).toLocaleDateString('pt-BR')}
                     </span>
@@ -1001,7 +1001,7 @@ export default function AdminDashboard() {
       </h2>
       <div className="rel-grid">
         <div className="card" style={{ paddingTop: 12, paddingBottom: 12 }}>
-          <b style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <b style={{ fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
             <Cake size={15} /> Aniversariantes do dia
           </b>
           <div style={{ marginTop: 6 }}>
@@ -1012,7 +1012,7 @@ export default function AdminDashboard() {
                 <div className="dash-row" key={p.nome}>
                   <span className="dash-row__main">
                     <b>{p.nome}</b>
-                    <span className="muted" style={{ fontSize: 12 }}>
+                    <span className="muted" style={{ fontSize: 15 }}>
                       {hoje.getFullYear() - p.ano} anos
                     </span>
                   </span>
@@ -1026,7 +1026,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="card" style={{ paddingTop: 12, paddingBottom: 12 }}>
-          <b style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <b style={{ fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
             <Trophy size={15} /> Top 5 clientes
           </b>
           <div style={{ marginTop: 6 }}>
@@ -1040,7 +1040,7 @@ export default function AdminDashboard() {
                   </span>
                   <span className="dash-row__main">
                     <b>{c.nome}</b>
-                    <span className="muted" style={{ fontSize: 12 }}>
+                    <span className="muted" style={{ fontSize: 15 }}>
                       {c.visitas} visita(s) · {fmtBRL(c.gasto)}
                     </span>
                   </span>
@@ -1052,7 +1052,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="card" style={{ paddingTop: 12, paddingBottom: 12 }}>
-          <b style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <b style={{ fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
             <UserX size={15} /> Ausentes 30 dias ou mais
             <span className="badge badge--off">{ausentes.length}</span>
           </b>
@@ -1073,7 +1073,7 @@ export default function AdminDashboard() {
                     <div className="dash-row" key={c.id}>
                       <span className="dash-row__main">
                         <b>{c.nome}</b>
-                        <span className="muted" style={{ fontSize: 12 }}>
+                        <span className="muted" style={{ fontSize: 15 }}>
                           última atividade {fmtData(c.ultimaAtiv)}
                         </span>
                       </span>

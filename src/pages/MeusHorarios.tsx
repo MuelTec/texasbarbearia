@@ -10,7 +10,7 @@ export default function MeusHorarios() {
     <>
       <AppBar />
       <main className="container">
-        <h1 style={{ fontSize: 22, margin: '24px 0 4px' }}>Meus horários</h1>
+        <h1 style={{ fontSize: 25, margin: '24px 0 4px' }}>Meus horários</h1>
 
         {user ? (
           <>
@@ -43,7 +43,7 @@ export default function MeusHorarios() {
               G · Entrar com Google
             </button>
             {demo && (
-              <p className="muted center" style={{ fontSize: 12 }}>
+              <p className="muted center" style={{ fontSize: 15 }}>
                 Login disponível depois do setup do Firebase
               </p>
             )}

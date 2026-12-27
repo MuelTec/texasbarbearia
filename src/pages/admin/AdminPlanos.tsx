@@ -80,6 +80,28 @@ export default function AdminPlanos() {
       (a) => a.planoId === planoId && a.status !== 'cancelado'
     );
 
+  /* ---------- resumo do mês (KPIs) ---------- */
+  const naoCanceladas = (data.assinaturas ?? []).filter(
+    (a) => a.status !== 'cancelado'
+  );
+  const confirmadas = naoCanceladas.filter((a) => a.status === 'confirmado');
+  const pendentes = naoCanceladas.filter((a) => a.status === 'pendente');
+  /** não cancelada e com vencimento passado = não pagou a mensalidade */
+  const inadimplentes = naoCanceladas.filter(
+    (a) => venceAssinatura(a.criadoEm) < Date.now()
+  );
+  /** quanto entra por mês com os planos vigentes */
+  const valorMes = naoCanceladas.reduce((s, a) => s + (a.valor ?? 0), 0);
+  const nomesInad = inadimplentes
+    .map((a) => a.nome)
+    .slice(0, 3)
+    .join(', ');
+  /** assinatura de plano que não existe mais no painel (ex.: CSV importado
+      com nome fora do cadastro) — sem isso ela só apareceria no KPI */
+  const orfas = naoCanceladas.filter(
+    (a) => !data.planos.some((p) => p.id === a.planoId)
+  );
+
   const removerAssinante = (id: string) => {
     if (!confirm('Remover este assinante do plano?')) return;
     update((d) => ({
@@ -117,11 +139,36 @@ export default function AdminPlanos() {
 
   return (
     <AdminShell title="Planos">
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted" style={{ fontSize: 16 }}>
         {data.planos.length} plano(s) · assinantes calculados automaticamente
       </p>
 
-      <button className="btn" onClick={() => setEdit(novo())}>
+      <div className="dash-grid dash-grid--3 mt">
+        <div className="card" style={{ padding: 14 }}>
+          <div className="dash-stat__k">Assinantes</div>
+          <div className="dash-stat__v">{naoCanceladas.length}</div>
+          <div className="dash-stat__h">
+            {confirmadas.length} confirmado(s) · {pendentes.length} pendente(s)
+            de pagamento
+          </div>
+        </div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="dash-stat__k">A receber / mês</div>
+          <div className="dash-stat__v">{fmtBRL(valorMes)}</div>
+          <div className="dash-stat__h">soma dos planos vigentes</div>
+        </div>
+        <div className="card" style={{ padding: 14 }}>
+          <div className="dash-stat__k">Inadimplentes</div>
+          <div className="dash-stat__v">{inadimplentes.length}</div>
+          <div className="dash-stat__h">
+            {inadimplentes.length
+              ? nomesInad + (inadimplentes.length > 3 ? '…' : '')
+              : 'todos em dia'}
+          </div>
+        </div>
+      </div>
+
+      <button className="btn mt" onClick={() => setEdit(novo())}>
         + Novo plano
       </button>
 
@@ -174,7 +221,7 @@ export default function AdminPlanos() {
                       style={{
                         padding: '6px 10px',
                         borderRadius: 99,
-                        fontSize: 12,
+                        fontSize: 15,
                         cursor: 'pointer',
                         border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                         background: on ? 'var(--accent)' : 'var(--surface-2)',
@@ -202,7 +249,7 @@ export default function AdminPlanos() {
                     style={{
                       padding: '6px 10px',
                       borderRadius: 99,
-                      fontSize: 12,
+                      fontSize: 15,
                       cursor: 'pointer',
                       border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                       background: on ? 'var(--accent)' : 'var(--surface-2)',
@@ -217,7 +264,7 @@ export default function AdminPlanos() {
             </div>
           </div>
 
-          <label style={{ fontSize: 13, display: 'block', margin: '14px 0 12px' }}>
+          <label style={{ fontSize: 16, display: 'block', margin: '14px 0 12px' }}>
             <input
               type="checkbox"
               checked={edit.ativo}
@@ -286,14 +333,13 @@ export default function AdminPlanos() {
       <div className="mt">
         {data.planos.length === 0 && !edit && (
           <div className="card center muted">Nenhum plano cadastrado ainda.</div>
-        )}
-        {data.planos.map((p) => {
+        )}        {data.planos.map((p) => {
           const qtd = assinantesAtivos(p.id);
           const assinantes = assinantesDoPlano(p.id);
           return (
             <div className="card" key={p.id} style={{ marginBottom: 10, padding: 14 }}>
               <b>{p.nome}</b>
-              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>
                 {p.servicoIds.length} serviço(s) •{' '}
                 {p.obs ? `${p.obs} • ` : ''}
                 {p.dias.length ? diasNome(p.dias) : 'sem dias'} • {fmtBRL(p.precoMensal)}
@@ -302,6 +348,12 @@ export default function AdminPlanos() {
 
               <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="badge badge--ok">{qtd} ativos</span>
+                <b style={{ fontSize: 16 }}>
+                  {fmtBRL(qtd * p.precoMensal)}
+                  <span className="muted" style={{ fontWeight: 400 }}>
+                    /mês a receber
+                  </span>
+                </b>
                 {!p.ativo && <span className="badge badge--off">inativo</span>}
 
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -341,7 +393,7 @@ export default function AdminPlanos() {
                           display: 'flex',
                           alignItems: 'center',
                           gap: 8,
-                          fontSize: 12,
+                          fontSize: 15,
                           padding: '5px 0',
                           flexWrap: 'wrap',
                         }}
@@ -385,6 +437,49 @@ export default function AdminPlanos() {
           );
         })}
       </div>
+
+      {orfas.length > 0 && (
+        <div className="card mt" style={{ padding: 14 }}>
+          <b>Fora do cadastro de planos</b>
+          <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>
+            assinaturas cujo plano não existe mais no painel (ex.: CSV
+            importado com outro nome) — continuam valendo e contam nos KPIs
+          </div>
+          {orfas.map((a) => {
+            const vence = venceAssinatura(a.criadoEm);
+            const vencida = vence < Date.now();
+            return (
+              <div
+                key={a.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 15,
+                  padding: '5px 0',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <b>{a.nome}</b>
+                <span className="muted">{a.planoNome}</span>
+                <span className="muted">{a.whatsapp}</span>
+                <span
+                  className={`badge ${vencida ? 'badge--off' : 'badge--ok'}`}
+                >
+                  {vencida ? 'vencida' : 'ativa'}
+                </span>
+                <button
+                  className="btn btn--danger btn--sm"
+                  style={{ marginLeft: 'auto' }}
+                  onClick={() => removerAssinante(a.id)}
+                >
+                  Remover
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </AdminShell>
   );
 }

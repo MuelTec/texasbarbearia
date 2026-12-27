@@ -73,7 +73,7 @@ export default function AdminServicos() {
 
   return (
     <AdminShell title="Serviços e valores">
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted" style={{ fontSize: 16 }}>
         {data.servicos.length} serviço(s) · o cliente vê o preço vigente hoje
       </p>
 
@@ -172,7 +172,7 @@ export default function AdminServicos() {
                 ))}
               </select>
             </div>
-            <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
+            <p className="muted" style={{ fontSize: 14, margin: '8px 0 0' }}>
               Preencha os 2 campos pra ativar. Ex.: R$ 60 às quartas.
             </p>
           </div>
@@ -196,7 +196,7 @@ export default function AdminServicos() {
               ) : (
                 <div
                   className="thumb thumb--lg center muted"
-                  style={{ display: 'grid', placeItems: 'center', fontSize: 20 }}
+                  style={{ display: 'grid', placeItems: 'center', fontSize: 23 }}
                 >
                   <Camera size={22} />
                 </div>
@@ -233,16 +233,16 @@ export default function AdminServicos() {
               </div>
             </div>
             {fotoErro && (
-              <p style={{ color: 'var(--danger)', fontSize: 12, margin: '8px 0 0' }}>
+              <p style={{ color: 'var(--danger)', fontSize: 15, margin: '8px 0 0' }}>
                 {fotoErro}
               </p>
             )}
-            <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
+            <p className="muted" style={{ fontSize: 14, margin: '8px 0 0' }}>
               Aparece mini no app e no carrossel da home.
             </p>
           </div>
 
-          <label style={{ fontSize: 13, display: 'block', margin: '14px 0 12px' }}>
+          <label style={{ fontSize: 16, display: 'block', margin: '14px 0 12px' }}>
             <input
               type="checkbox"
               checked={edit.ativo}
@@ -277,14 +277,14 @@ export default function AdminServicos() {
                   ) : (
                     <div
                       className="thumb center muted"
-                      style={{ display: 'grid', placeItems: 'center', fontSize: 16 }}
+                      style={{ display: 'grid', placeItems: 'center', fontSize: 19 }}
                     >
                       <Camera size={16} />
                     </div>
                   )}
                   <div>
                     <b>{x.nome}</b>
-                    <div className="muted" style={{ fontSize: 12 }}>
+                    <div className="muted" style={{ fontSize: 15 }}>
                       {x.duracaoMin} min
                       {!x.ativo && (
                         <span className="badge badge--off" style={{ marginLeft: 8 }}>
@@ -299,12 +299,12 @@ export default function AdminServicos() {
                     <>
                       <span
                         className="muted"
-                        style={{ textDecoration: 'line-through', fontSize: 12 }}
+                        style={{ textDecoration: 'line-through', fontSize: 15 }}
                       >
                         {fmtBRL(x.preco)}
                       </span>{' '}
                       <b style={{ color: '#22c55e' }}>{fmtBRL(hoje)}</b>
-                      <div style={{ fontSize: 11 }} className="muted">
+                      <div style={{ fontSize: 14 }} className="muted">
                         promo {diaNome} (ativa)
                       </div>
                     </>
@@ -312,7 +312,7 @@ export default function AdminServicos() {
                     <>
                       <b>{fmtBRL(x.preco)}</b>
                       {promo && (
-                        <div style={{ fontSize: 11 }} className="muted">
+                        <div style={{ fontSize: 14 }} className="muted">
                           promo {diaNome}: {fmtBRL(x.precoPromo!)}
                         </div>
                       )}

@@ -15,14 +15,14 @@ export default function AdminLogin({ onSignIn }: { onSignIn: () => void }) {
           height={64}
           style={{ borderRadius: '50%', marginBottom: 12 }}
         />
-        <h1 style={{ fontSize: 19, margin: '0 0 4px' }}>Painel da Texas</h1>
-        <p className="muted mb" style={{ fontSize: 14 }}>
+        <h1 style={{ fontSize: 22, margin: '0 0 4px' }}>Painel da Texas</h1>
+        <p className="muted mb" style={{ fontSize: 17 }}>
           Área restrita ao dono do salão.
         </p>
         <button className="btn" onClick={onSignIn}>
           G · Entrar com Google
         </button>
-        <p className="muted" style={{ fontSize: 11, marginTop: 14 }}>
+        <p className="muted" style={{ fontSize: 14, marginTop: 14 }}>
           O acesso admin é liberado para o e-mail/cargo configurado no Firebase.
         </p>
       </div>

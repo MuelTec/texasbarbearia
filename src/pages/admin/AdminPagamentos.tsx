@@ -43,7 +43,7 @@ export default function AdminPagamentos() {
     <AdminShell title="Formas de pagamento">
       <div className="card mb">
         <b>Pix com valor calculado</b>
-        <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>
+        <p className="muted" style={{ fontSize: 16, margin: '6px 0 0' }}>
           O QR sai com o valor dos cortes (ou do plano) já preenchido. O pagamento
           é confirmado manualmente aqui no painel.
         </p>
@@ -86,7 +86,7 @@ export default function AdminPagamentos() {
             'Salvar chave Pix'
           )}
         </button>
-        <p className="muted" style={{ fontSize: 11, margin: '10px 0 0' }}>
+        <p className="muted" style={{ fontSize: 14, margin: '10px 0 0' }}>
           {data.pix.chave ? (
             <>
               <Check size={13} style={{ verticalAlign: '-2px' }} /> Configurada —
@@ -109,7 +109,7 @@ export default function AdminPagamentos() {
         );
         if (pendentesAss.length === 0 && pendentesAg.length === 0) {
           return (
-            <div className="card center muted" style={{ fontSize: 13 }}>
+            <div className="card center muted" style={{ fontSize: 16 }}>
               <PartyPopper size={16} style={{ verticalAlign: '-3px' }} />{' '}
               Nenhum pedido Pix pendente.
             </div>
@@ -154,10 +154,10 @@ export default function AdminPagamentos() {
                       <Star size={14} style={{ verticalAlign: '-2px' }} />{' '}
                       {a.planoNome}
                     </b>
-                    <div className="muted" style={{ fontSize: 12 }}>
+                    <div className="muted" style={{ fontSize: 15 }}>
                       {a.nome} · {a.whatsapp}
                     </div>
-                    <div className="muted" style={{ fontSize: 11 }}>
+                    <div className="muted" style={{ fontSize: 14 }}>
                       txid {a.txid} · {new Date(a.criadoEm).toLocaleString('pt-BR')}
                     </div>
                   </div>
@@ -194,7 +194,7 @@ export default function AdminPagamentos() {
                       />{' '}
                       {a.servicoNome}
                     </b>
-                    <div className="muted" style={{ fontSize: 12 }}>
+                    <div className="muted" style={{ fontSize: 15 }}>
                       {a.nome} · {a.whatsapp} ·{' '}
                       {new Date(a.inicio).toLocaleString('pt-BR', {
                         day: '2-digit',
@@ -236,7 +236,7 @@ export default function AdminPagamentos() {
             <div style={{ flex: 1 }}>
               <b>{f.nome}</b>
               {f.obs && (
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div className="muted" style={{ fontSize: 15 }}>
                   {f.obs}
                 </div>
               )}

@@ -1,6 +1,6 @@
 // Vendas de produto — funções puras (sem React/Firebase), testáveis em node:
 //   node scripts/check-venda.ts
-import type { Data, Produto, Venda } from './store';
+import type { Caixa, Data, Produto, Venda } from './store';
 
 /** Preço efetivo: promoção vale quando existe, é maior que 0 e menor que o normal */
 export const precoEfetivo = (p: Produto): number =>
@@ -38,4 +38,47 @@ export function aplicarVenda(
     produtos,
     caixa: { ...d.caixa, vendas: [...(d.caixa.vendas ?? []), ...novas] },
   };
+}
+
+/** Agrega vendas por produto — mais vendidos primeiro (qtd, depois valor) */
+export function maisVendidos(
+  vendas: Venda[]
+): { nome: string; qtd: number; valor: number }[] {
+  const mapa = new Map<string, { qtd: number; valor: number }>();
+  for (const v of vendas) {
+    // descrição da venda: '2x Creme Minoxidil' → qtd 2, nome 'Creme Minoxidil'
+    const m = /^(\d+)x\s+(.+)$/.exec(v.descricao);
+    const nome = m ? m[2] : v.descricao;
+    const qtd = m ? Number(m[1]) : 1;
+    const at = mapa.get(nome) ?? { qtd: 0, valor: 0 };
+    at.qtd += qtd;
+    at.valor += v.valor;
+    mapa.set(nome, at);
+  }
+  return [...mapa.entries()]
+    .map(([nome, x]) => ({ nome, ...x }))
+    .sort((a, b) => b.qtd - a.qtd || b.valor - a.valor);
+}
+
+/** Histórico único (vendas + ajustes manuais), mais recente primeiro */
+export function movimentacao(caixa: Pick<Caixa, 'vendas' | 'movs'>): {
+  id: string;
+  texto: string;
+  quando: string;
+  valor: number;
+}[] {
+  return [
+    ...(caixa.vendas ?? []).map((v) => ({
+      id: v.id,
+      texto: `Venda: ${v.descricao}`,
+      quando: v.criadoEm,
+      valor: v.valor,
+    })),
+    ...(caixa.movs ?? []).map((m) => ({
+      id: m.id,
+      texto: `${m.delta > 0 ? '+' : ''}${m.delta} × ${m.produto}`,
+      quando: m.criadoEm,
+      valor: 0,
+    })),
+  ].sort((a, b) => b.quando.localeCompare(a.quando));
 }

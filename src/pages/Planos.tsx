@@ -75,13 +75,13 @@ export default function Planos() {
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <CircleCheckBig size={48} color="#22c55e" />
             </div>
-            <h1 style={{ fontSize: 22, margin: '8px 0 4px' }}>
+            <h1 style={{ fontSize: 25, margin: '8px 0 4px' }}>
               Pedido enviado!
             </h1>
-            <p className="muted" style={{ fontSize: 14 }}>
+            <p className="muted" style={{ fontSize: 17 }}>
               {plano.nome} · {fmtBRL(plano.precoMensal)}/mês
             </p>
-            <p style={{ fontSize: 13, margin: '12px 0 0' }}>
+            <p style={{ fontSize: 16, margin: '12px 0 0' }}>
               Assim que o salão <b>confirmar o Pix</b>, sua assinatura fica ativa.
               Qualquer dúvida chame no WhatsApp.
             </p>
@@ -99,8 +99,8 @@ export default function Planos() {
       <>
         <AppBar />
         <main className="container">
-          <h1 style={{ fontSize: 22, margin: '24px 0 4px' }}>Pagamento</h1>
-          <p className="muted mb" style={{ fontSize: 13 }}>
+          <h1 style={{ fontSize: 25, margin: '24px 0 4px' }}>Pagamento</h1>
+          <p className="muted mb" style={{ fontSize: 16 }}>
             {plano.nome} — assinatura mensal
           </p>
 
@@ -127,8 +127,8 @@ export default function Planos() {
       <>
         <AppBar />
         <main className="container">
-          <h1 style={{ fontSize: 22, margin: '24px 0 4px' }}>Seus dados</h1>
-          <p className="muted mb" style={{ fontSize: 13 }}>
+          <h1 style={{ fontSize: 25, margin: '24px 0 4px' }}>Seus dados</h1>
+          <p className="muted mb" style={{ fontSize: 16 }}>
             Para ativar a assinatura de <b>{plano.nome}</b>.
           </p>
 
@@ -154,7 +154,7 @@ export default function Planos() {
 
           <div
             className="card mb"
-            style={{ padding: 14, fontSize: 13, background: 'var(--surface-2)' }}
+            style={{ padding: 14, fontSize: 16, background: 'var(--surface-2)' }}
           >
             <b>{plano.nome}</b>
             <div className="muted" style={{ marginTop: 4 }}>
@@ -162,13 +162,13 @@ export default function Planos() {
               {plano.obs ? `${plano.obs} • ` : ''}
               {plano.dias.length ? diasNome(plano.dias) : 'dias a combinar'}
             </div>
-            <div style={{ marginTop: 6, fontWeight: 800, fontSize: 16 }}>
+            <div style={{ marginTop: 6, fontWeight: 800, fontSize: 19 }}>
               {fmtBRL(plano.precoMensal)}/mês
             </div>
           </div>
 
           {erro && (
-            <p style={{ color: 'var(--danger)', fontSize: 13 }}>{erro}</p>
+            <p style={{ color: 'var(--danger)', fontSize: 16 }}>{erro}</p>
           )}
 
           <button className="btn" onClick={irPix}>
@@ -186,7 +186,7 @@ export default function Planos() {
     <>
       <AppBar />
       <main className="container">
-        <h1 style={{ fontSize: 22, margin: '24px 0 4px' }}>Clube Texas</h1>
+        <h1 style={{ fontSize: 25, margin: '24px 0 4px' }}>Clube Texas</h1>
         <p className="muted mb">Assinaturas e pacotes de cortes com benefícios.</p>
 
         {planosAtivos.length === 0 && (
@@ -205,16 +205,16 @@ export default function Planos() {
                 alignItems: 'baseline',
               }}
             >
-              <b style={{ fontSize: 16 }}>{p.nome}</b>
-              <b style={{ whiteSpace: 'nowrap', fontSize: 16 }}>
+              <b style={{ fontSize: 19 }}>{p.nome}</b>
+              <b style={{ whiteSpace: 'nowrap', fontSize: 19 }}>
                 {fmtBRL(p.precoMensal)}
-                <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+                <span className="muted" style={{ fontSize: 15, fontWeight: 400 }}>
                   /mês
                 </span>
               </b>
             </div>
 
-            <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
+            <div className="muted" style={{ fontSize: 16, marginTop: 6 }}>
               {p.servicoIds.length} serviço(s) •{' '}
               {p.obs ? `${p.obs} • ` : ''}
               {p.dias.length ? diasNome(p.dias) : 'dias a combinar'}
@@ -223,7 +223,7 @@ export default function Planos() {
             {p.servicoIds.length > 0 && (
               <ul
                 className="muted"
-                style={{ fontSize: 12, margin: '8px 0 0', paddingLeft: 18 }}
+                style={{ fontSize: 15, margin: '8px 0 0', paddingLeft: 18 }}
               >
                 {p.servicoIds.map((id) => (
                   <li key={id}>{nomeServico(id)}</li>

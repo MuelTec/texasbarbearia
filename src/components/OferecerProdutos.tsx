@@ -56,7 +56,7 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
           </button>
         </div>
 
-        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+        <p className="muted" style={{ fontSize: 16, marginTop: 0 }}>
           Antes de fechar: <b>{nomeCliente}</b> levou algum produto?
         </p>
 
@@ -99,7 +99,7 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
                     >
                       <Minus size={14} />
                     </button>
-                    <span style={{ minWidth: 16, textAlign: 'center', fontSize: 14 }}>
+                    <span style={{ minWidth: 16, textAlign: 'center', fontSize: 17 }}>
                       {q}
                     </span>
                     <button
@@ -130,7 +130,7 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
             </div>
             {!caixa.aberto && (
               <p
-                style={{ color: '#f59e0b', fontSize: 12, margin: '8px 0 0' }}
+                style={{ color: '#f59e0b', fontSize: 15, margin: '8px 0 0' }}
               >
                 ⚠ Caixa fechado — abra o caixa pra venda entrar no total do dia.
               </p>
@@ -146,10 +146,10 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
             margin: '14px 0 12px',
           }}
         >
-          <span className="muted" style={{ fontSize: 13 }}>
+          <span className="muted" style={{ fontSize: 16 }}>
             {itens.length} item(ns)
           </span>
-          <b style={{ fontSize: 18 }}>{fmtBRL(total)}</b>
+          <b style={{ fontSize: 21 }}>{fmtBRL(total)}</b>
         </div>
 
         <div style={{ display: 'flex', gap: 10 }}>

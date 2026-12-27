@@ -131,7 +131,7 @@ export default function AdminConfig() {
           </select>
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>
+      <p className="muted" style={{ fontSize: 15 }}>
         A política aparece pro cliente antes de confirmar o agendamento. Tudo é
         registrado em log.
       </p>
@@ -149,7 +149,7 @@ export default function AdminConfig() {
             onChange={(e) => set({ bufferMin: Number(e.target.value) })}
           />
         </div>
-        <label style={{ fontSize: 13, display: 'block' }}>
+        <label style={{ fontSize: 16, display: 'block' }}>
           <input
             type="checkbox"
             checked={cfg.exigirPixPrevio}
@@ -166,7 +166,7 @@ export default function AdminConfig() {
             value={cfg.faltasLimite ?? 0}
             onChange={(e) => set({ faltasLimite: Number(e.target.value) })}
           />
-          <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+          <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>
             Quando o cliente atinge o nº de faltas marcadas como “Faltou”, o
             próximo agendamento dele só pode ser confirmado com Pix pago agora.
           </p>
@@ -183,7 +183,7 @@ export default function AdminConfig() {
             placeholder="(99) 99999-9999"
             inputMode="tel"
           />
-          <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+          <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>
             Quando chegar um agendamento novo, o painel avisa e mostra um botão
             pra mandar a mensagem nesse número.
           </p>
@@ -198,7 +198,7 @@ export default function AdminConfig() {
           const h = cfg.horarios?.[cod] ?? DEFAULT_HORARIOS[cod];
           return (
             <div key={cod} style={{ marginBottom: 16 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 16 }}>
                 <input
                   type="checkbox"
                   checked={h.ativo}
@@ -209,7 +209,7 @@ export default function AdminConfig() {
               {h.ativo && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px', marginTop: 10 }}>
                   <div className="field" style={{ marginBottom: 0 }}>
-                    <label style={{ fontSize: 10 }}>Início</label>
+                    <label style={{ fontSize: 13 }}>Início</label>
                     <input
                       type="time"
                       value={h.inicio}
@@ -218,7 +218,7 @@ export default function AdminConfig() {
                     />
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
-                    <label style={{ fontSize: 10 }}>Fim</label>
+                    <label style={{ fontSize: 13 }}>Fim</label>
                     <input
                       type="time"
                       value={h.fim}
@@ -227,7 +227,7 @@ export default function AdminConfig() {
                     />
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
-                    <label style={{ fontSize: 10 }}>Almoço (Ini)</label>
+                    <label style={{ fontSize: 13 }}>Almoço (Ini)</label>
                     <input
                       type="time"
                       value={h.almocoInicio || '12:00'}
@@ -236,7 +236,7 @@ export default function AdminConfig() {
                     />
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
-                    <label style={{ fontSize: 10 }}>Almoço (Fim)</label>
+                    <label style={{ fontSize: 13 }}>Almoço (Fim)</label>
                     <input
                       type="time"
                       value={h.almocoFim || '14:00'}
@@ -267,7 +267,7 @@ export default function AdminConfig() {
               Fechar
             </button>
           </div>
-          <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+          <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>
             Data fechada some do calendário do app (ex.: folga do profissional).
           </p>
         </div>
@@ -332,7 +332,7 @@ export default function AdminConfig() {
             </button>
           </div>
           {msgAdmin && (
-            <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+            <p className="muted" style={{ fontSize: 15, margin: '6px 0 0' }}>
               {msgAdmin}
             </p>
           )}

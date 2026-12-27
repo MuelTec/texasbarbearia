@@ -252,6 +252,7 @@ export default function AdminClientes() {
     let duplicados = 0;
     let semNome = 0;
     let planoFora = 0;
+    let planoEmDup = 0;
 
     for (let i = ini; i < rows.length; i++) {
       const r = rows[i];
@@ -264,7 +265,54 @@ export default function AdminClientes() {
       const email = (col.email >= 0 ? (r[col.email] ?? '') : '').trim();
       const dtel = digitos(tel);
       const chave = nome.toLowerCase();
-      if ((dtel.length >= 10 && tels.has(dtel)) || nomes.has(chave)) {
+      const existe = (dtel.length >= 10 && tels.has(dtel)) || nomes.has(chave);
+
+      // coluna "Plano" → cria a assinatura confirmada — inclusive quando o
+      // cliente já existe: reimportar o CSV completa o plano de quem faltava
+      const nomePlano = (col.plano >= 0 ? (r[col.plano] ?? '') : '').trim();
+      if (nomePlano) {
+        const plano = planos.find(
+          (p) => semAcento(p.nome) === semAcento(nomePlano)
+        );
+        const cli = existe
+          ? clientes.find(
+              (c) =>
+                (dtel.length >= 10 && digitos(c.telefone) === dtel) ||
+                c.nome.trim().toLowerCase() === chave
+            )
+          : undefined;
+        const atual = cli ? assinDe(cli) : null;
+        // já tem este mesmo plano? (evita duplicar ao reimportar)
+        const mesmaAss =
+          !!atual &&
+          (atual.planoId === plano?.id ||
+            semAcento(atual.planoNome) === semAcento(nomePlano));
+        const repetida = novasAss.some(
+          (a) =>
+            a.nome.trim().toLowerCase() === chave &&
+            (a.planoId === plano?.id ||
+              semAcento(a.planoNome) === semAcento(nomePlano))
+        );
+        if (!mesmaAss && !repetida) {
+          if (!plano) planoFora++;
+          const desde =
+            (col.desde >= 0 ? isoOuNulo(r[col.desde] ?? '') : null) ?? hoje;
+          novasAss.push({
+            id: uid(),
+            planoId: plano?.id ?? '',
+            planoNome: plano?.nome ?? nomePlano,
+            valor: plano?.precoMensal ?? 0,
+            nome,
+            whatsapp: tel,
+            txid: 'IMPORT_' + uid(),
+            status: 'confirmado',
+            criadoEm: `${desde}T12:00:00`, // meio-dia local: vence +1 mês certo
+          });
+          if (existe) planoEmDup++;
+        }
+      }
+
+      if (existe) {
         duplicados++;
         continue;
       }
@@ -282,28 +330,6 @@ export default function AdminClientes() {
         ultimaAtiv: cadastro,
         status: 'ativo',
       });
-
-      // coluna "Plano" → cria a assinatura confirmada do cliente
-      const nomePlano = (col.plano >= 0 ? (r[col.plano] ?? '') : '').trim();
-      if (nomePlano) {
-        const desde =
-          (col.desde >= 0 ? isoOuNulo(r[col.desde] ?? '') : null) ?? hoje;
-        const plano = planos.find(
-          (p) => semAcento(p.nome) === semAcento(nomePlano)
-        );
-        if (!plano) planoFora++;
-        novasAss.push({
-          id: uid(),
-          planoId: plano?.id ?? '',
-          planoNome: plano?.nome ?? nomePlano,
-          valor: plano?.precoMensal ?? 0,
-          nome,
-          whatsapp: tel,
-          txid: 'IMPORT_' + uid(),
-          status: 'confirmado',
-          criadoEm: `${desde}T12:00:00`, // meio-dia local: vence +1 mês certo
-        });
-      }
     }
 
     if (!novosCli.length && !duplicados && !semNome) {
@@ -317,7 +343,10 @@ export default function AdminClientes() {
     alert(
       `Importação concluída:\n${novosCli.length} cliente(s) novo(s)` +
         (novasAss.length ? `\n${novasAss.length} assinatura(s) de plano` : '') +
-        `\n${duplicados} já existiam (ignorados)` +
+        (planoEmDup
+          ? `\n${planoEmDup} plano(s) em cliente(s) já existente(s)`
+          : '') +
+        `\n${duplicados} já existiam (cadastro mantido)` +
         (semNome ? `\n${semNome} linha(s) sem nome` : '') +
         (planoFora ? `\n${planoFora} plano(s) sem cadastro no painel` : '')
     );
@@ -674,7 +703,7 @@ export default function AdminClientes() {
                 <div className="dash-row" key={p.nome + p.ano}>
                   <span className="dash-row__main">
                     <b>{p.nome}</b>
-                    <span className="muted" style={{ fontSize: 12 }}>
+                    <span className="muted" style={{ fontSize: 15 }}>
                       {hoje.getFullYear() - p.ano} anos · {p.tel}
                     </span>
                   </span>
@@ -702,7 +731,7 @@ export default function AdminClientes() {
                   </span>
                   <span className="dash-row__main">
                     <b>{c.nome}</b>
-                    <span className="muted" style={{ fontSize: 12 }}>
+                    <span className="muted" style={{ fontSize: 15 }}>
                       {c.visitas} visita(s) · R${' '}
                       {c.gasto.toFixed(2).replace('.', ',')}
                     </span>
