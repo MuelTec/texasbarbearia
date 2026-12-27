@@ -437,7 +437,7 @@ export default function Agendar() {
                   <div style={{ display: 'flex', gap: 10, minWidth: 0 }}>
                     {s.foto && <img className="thumb" src={s.foto} alt="" />}
                     <div>
-                      <b>{s.nome}</b>
+                      <b style={{ fontSize: 21 }}>{s.nome}</b>
                       <div className="muted" style={{ fontSize: 17 }}>
                         {s.duracaoMin} min
                         {promo && (
@@ -455,7 +455,7 @@ export default function Agendar() {
                         {fmtBRL(s.preco)}
                       </div>
                     )}
-                    <b style={ativa ? { color: '#22c55e' } : undefined}>
+                    <b style={{ fontSize: 21, ...(ativa ? { color: '#22c55e' } : {}) }}>
                       {fmtBRL(hojePreco)}
                     </b>
                     {promo && !ativa && (
