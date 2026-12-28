@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Trash2, UserPlus, Clock, CalendarOff, X } from 'lucide-react';
+import { ShieldCheck, Trash2, UserPlus, Clock, CalendarOff, X, CreditCard } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import { useStore, DIAS, type DiaHorario } from '../../lib/store';
+import { useStore, DIAS, type DiaHorario, type Taxa } from '../../lib/store';
 import { DEFAULT_HORARIOS } from '../../lib/slots';
 
 /** 'YYYY-MM-DD' → 'dd/mm/aaaa' */
@@ -188,6 +188,78 @@ export default function AdminConfig() {
             pra mandar a mensagem nesse número.
           </p>
         </div>
+      </div>
+
+      <h2 className="section-title">
+        <CreditCard size={15} /> Cartão (maquininha)
+      </h2>
+      <div className="card">
+        <p className="muted" style={{ fontSize: 15, margin: '0 0 12px' }}>
+          O cartão é fechado direto na máquina no balcão. Configure a taxa da
+          sua operadora — ela é descontada automaticamente do saldo do caixa.
+        </p>
+        {([
+          ['credito', 'Crédito', cfg.taxaCredito],
+          ['debito', 'Débito', cfg.taxaDebito],
+        ] as const).map(([chave, rot, t]) => (
+          <div
+            key={chave}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px 12px',
+              alignItems: 'end',
+              marginBottom: 14,
+            }}
+          >
+            <div className="field" style={{ marginBottom: 0, flex: '1 1 150px', minWidth: 0 }}>
+              <label style={{ fontSize: 14 }}>Taxa — {rot}</label>
+              <select
+                value={t?.tipo ?? 'percent'}
+                onChange={(e) =>
+                  set(
+                    chave === 'credito'
+                      ? { taxaCredito: { tipo: e.target.value as Taxa['tipo'], valor: t?.valor ?? 0 } }
+                      : { taxaDebito: { tipo: e.target.value as Taxa['tipo'], valor: t?.valor ?? 0 } }
+                  )
+                }
+              >
+                <option value="percent">Percentual (%)</option>
+                <option value="fixo">Valor fixo (R$)</option>
+              </select>
+            </div>
+            <div className="field" style={{ marginBottom: 0, flex: '0 0 120px' }}>
+              <label style={{ fontSize: 14 }}>
+                {t?.tipo === 'fixo' ? 'R$ por venda' : '% por venda'}
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={0.01}
+                inputMode="decimal"
+                placeholder="0"
+                value={t?.valor ?? 0}
+                onChange={(e) =>
+                  set(
+                    chave === 'credito'
+                      ? { taxaCredito: { tipo: t?.tipo ?? 'percent', valor: Number(e.target.value) || 0 } }
+                      : { taxaDebito: { tipo: t?.tipo ?? 'percent', valor: Number(e.target.value) || 0 } }
+                  )
+                }
+              />
+            </div>
+            <div
+              className="muted"
+              style={{ fontSize: 14, flex: '1 1 100%', textAlign: 'right', marginTop: -4 }}
+            >
+              {(t?.valor ?? 0) > 0
+                ? t?.tipo === 'fixo'
+                  ? `− R$ ${(t?.valor ?? 0).toFixed(2).replace('.', ',')}/venda`
+                  : `− ${t?.valor}%/venda`
+                : 'sem taxa'}
+            </div>
+          </div>
+        ))}
       </div>
 
       <h2 className="section-title">

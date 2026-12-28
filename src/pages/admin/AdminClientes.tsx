@@ -25,6 +25,7 @@ import {
   type Cliente,
 } from '../../lib/store';
 import { baixarCSV, lerCSV, dataISO as isoOuNulo } from '../../lib/csv';
+import { gerarCodigo } from '../../lib/plano-pub';
 
 /* ============================================================
    Aba Clientes — base real importada do CSV da lista
@@ -180,6 +181,18 @@ export default function AdminClientes() {
       minhas[0] ??
       null
     );
+  };
+
+  /** gera o código do cliente na assinatura dele — registro só do painel
+   *  (o cliente nunca vê; serve de identificação no cadastro do salão) */
+  const gerarCodigoAss = (id: string) => {
+    const cod = gerarCodigo();
+    update((d) => ({
+      ...d,
+      assinaturas: d.assinaturas.map((x) =>
+        x.id === id ? { ...x, codigo: cod } : x
+      ),
+    }));
   };
 
   const exportarCSV = () => {
@@ -659,6 +672,19 @@ export default function AdminClientes() {
                           {a.diasVence >= 0 &&
                             ` (${a.diasVence === 0 ? 'hoje' : `${a.diasVence}d`})`}
                         </span>
+                      </div>
+                      <div className="cli-meta">
+                        <span>
+                          {a.codigo ? `código ${a.codigo}` : 'sem código'}
+                        </span>
+                        {!a.codigo && (
+                          <button
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => gerarCodigoAss(a.id)}
+                          >
+                            gerar código
+                          </button>
+                        )}
                       </div>
                     </div>
 

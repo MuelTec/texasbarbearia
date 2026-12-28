@@ -18,7 +18,7 @@ import {
   type Agendamento,
   type StatusCliente,
 } from '../lib/store';
-import { statusPlanoPub } from '../lib/plano-pub';
+import { statusDoCadastro } from '../lib/plano-pub';
 import { zapLink, quando } from '../lib/notify';
 import { icsDeAgendamento } from '../lib/ics';
 import {
@@ -83,27 +83,11 @@ const IDS_VALIDOS = [
 const SO_PAINEL = ['fiado', 'fiado_recebido'];
 
 /**
- * Badge do status automático do cadastro (Plano Ativo / Inadimplente / Normal).
- * Consulta `assinaturasPub` (hash SHA-256 do telefone/nome) — nenhum dado de
- * assinante é exposto na página. Some enquanto não há chave válida.
+ * Badge do status do cadastro — validação automática do site.
+ * `st` vem do pai: roda só pra quem está LOGADO com Google e cujo e-mail
+ * digitado é o da conta, conferindo nome/telefone/email contra o registro.
  */
-function LinhaCadastro({ whatsapp, nome }: { whatsapp: string; nome: string }) {
-  const [st, setSt] = useState<StatusCliente | null>(null);
-
-  useEffect(() => {
-    let vivo = true;
-    // debounce: só consulta quando o digitador para
-    const t = window.setTimeout(() => {
-      void statusPlanoPub(nome, whatsapp).then((s) => {
-        if (vivo) setSt(s);
-      });
-    }, 350);
-    return () => {
-      vivo = false;
-      window.clearTimeout(t);
-    };
-  }, [nome, whatsapp]);
-
+function LinhaCadastro({ st }: { st: StatusCliente | null }) {
   if (!st) return null;
   const meta = STATUS_CLIENTE[st];
   return (
@@ -111,11 +95,11 @@ function LinhaCadastro({ whatsapp, nome }: { whatsapp: string; nome: string }) {
       <span className="muted" style={{ fontSize: 17 }}>
         Seu cadastro:
       </span>
-      <span className={`cli-st ${meta.cls}`} title="Status automático do cadastro">
+      <span className={`cli-st ${meta.cls}`} title="Status do seu cadastro">
         {meta.label}
       </span>
       <span className="muted" style={{ fontSize: 16 }}>
-        atualização automática
+        dados conferidos
       </span>
     </div>
   );
@@ -144,12 +128,20 @@ export default function Agendar() {
   // txid do Pix no passo de pagamento (fixo por sessão do formulário)
   const [txidPix] = useState(() => novoTxid('TX'));
 
-  // Status de plano do cliente digitado (debounce, igual ao badge do cadastro)
+  // Status de plano: validação AUTOMÁTICA — só pra quem está logado com
+  // Google e cujo e-mail digitado é o da própria conta (debounce)
+  const emailConta = user?.email?.trim().toLowerCase() ?? '';
+  const podeConsultar =
+    emailConta.length > 0 && email.trim().toLowerCase() === emailConta;
   const [stPub, setStPub] = useState<StatusCliente | null>(null);
   useEffect(() => {
     let vivo = true;
+    if (!podeConsultar) {
+      setStPub(null);
+      return;
+    }
     const t = window.setTimeout(() => {
-      void statusPlanoPub(nome, whats).then((s) => {
+      void statusDoCadastro(nome, whats, email).then((s) => {
         if (vivo) setStPub(s);
       });
     }, 350);
@@ -157,7 +149,7 @@ export default function Agendar() {
       vivo = false;
       window.clearTimeout(t);
     };
-  }, [nome, whats]);
+  }, [podeConsultar, nome, whats, email]);
   // Pagamento "Pacote / plano" some se o plano deixar de estar ativo
   useEffect(() => {
     if (pagamento === 'pacote' && stPub !== 'plano') setPagamento(null);
@@ -599,10 +591,6 @@ export default function Agendar() {
                 autoComplete="tel"
               />
             </div>
-            {(nome.trim().length > 2 ||
-              whats.replace(/\D/g, '').length >= 10) && (
-              <LinhaCadastro whatsapp={whats} nome={nome} />
-            )}
             <div className="field">
               <label>E-mail (opcional)</label>
               <input
@@ -613,6 +601,7 @@ export default function Agendar() {
                 autoComplete="email"
               />
             </div>
+            <LinhaCadastro st={stPub} />
             <div className="field">
               <label>Data de nascimento (opcional)</label>
               <input

@@ -12,10 +12,12 @@
 //  · o visitante anônimo lê catálogo + `slots` (ocupação sem nomes);
 //    `agendamentos`, `assinaturas`, `clientes` e `caixa` são só do admin
 //  · assinaturas publicam também `assinaturasPub` (hash SHA-256 de
-//    telefone/nome) — é o que alimenta o badge "Plano Ativo" sem vazar PII
+//    email/telefone/nome + status) — é o que alimenta o badge "Plano Ativo"
+//    na validação automática do site (só pra logado), sem vazar PII
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   setDoc,
@@ -100,6 +102,18 @@ const remotoExiste = new Map<string, boolean>();
 
 /** clona via JSON: remove `undefined` (Firestore rejeita) e normaliza */
 const paraDoc = (x: unknown) => JSON.parse(JSON.stringify(x));
+
+/** `atualizadoEm` do último `meta/caixa` visto (remoto ou do nosso push) */
+let caixaVistoEm = '';
+
+/** lê o doc `meta/caixa` (flat) → Caixa, registrando o carimbo `atualizadoEm` */
+export function caixaDoDoc(d: Record<string, unknown>): Data['caixa'] | null {
+  if (typeof d.atualizadoEm === 'string') caixaVistoEm = d.atualizadoEm;
+  const { atualizadoEm: _stamp, ...resto } = d;
+  // formato flat (campos do caixa são campos do doc) ou aninhado `{caixa}`
+  const c = ((resto as { caixa?: Data['caixa'] }).caixa ?? resto) as Data['caixa'];
+  return c && typeof c === 'object' && 'aberto' in c ? c : null;
+}
 
 const slotDe = (a: Pick<Agendamento, 'id' | 'inicio' | 'fim' | 'status'>) => ({
   id: a.id,
@@ -248,14 +262,27 @@ function tentarSemearPendentes(): void {
 async function publicarAssinaturas(assinaturas: Assinatura[]): Promise<void> {
   if (!db || !isAdmin) return;
 
+  interface Pub {
+    status: string;
+    vence: number | null;
+    /** hashes dos dados cadastrais — o site confere contra o digitado */
+    ident: { hNome?: string; hTel?: string; hEmail?: string };
+  }
   // agrega por hash: 'confirmado' vigente > 'confirmado' vencido > pendente
-  const mapa = new Map<string, { status: string; vence: number | null }>();
+  const mapa = new Map<string, Pub>();
   for (const a of assinaturas) {
     if (a.status === 'cancelado') continue;
     const vence = a.status === 'confirmado' ? venceAssinatura(a.criadoEm) : null;
     const tel = (a.whatsapp ?? '').replace(/\D/g, '');
     const nm = (a.nome ?? '').trim().toLowerCase();
+    const em = (a.email ?? '').trim().toLowerCase();
+
+    // chaves públicas: email > telefone > nome (o que existir no registro)
     const chaves: string[] = [];
+    if (em) {
+      const h = await hashChave('email', em);
+      if (h) chaves.push(h);
+    }
     if (tel.length >= 10) {
       const h = await hashChave('tel', tel);
       if (h) chaves.push(h);
@@ -264,13 +291,20 @@ async function publicarAssinaturas(assinaturas: Assinatura[]): Promise<void> {
       const h = await hashChave('nome', nm);
       if (h) chaves.push(h);
     }
+    if (!chaves.length) continue;
+
+    const hNome = nm.length >= 3 ? await hashChave('nome', nm) : undefined;
+    const hTel = tel.length >= 10 ? await hashChave('tel', tel) : undefined;
+    const hEmail = em ? await hashChave('email', em) : undefined;
+    const ident = { hNome: hNome ?? undefined, hTel: hTel ?? undefined, hEmail: hEmail ?? undefined };
+
     for (const h of chaves) {
       const atual = mapa.get(h);
       const melhor =
         !atual ||
         (a.status === 'confirmado' &&
           (atual.status !== 'confirmado' || (vence ?? 0) > (atual.vence ?? 0)));
-      if (melhor) mapa.set(h, { status: a.status, vence });
+      if (melhor) mapa.set(h, { status: a.status, vence, ident });
     }
   }
 
@@ -285,7 +319,16 @@ async function publicarAssinaturas(assinaturas: Assinatura[]): Promise<void> {
   const dels: string[] = [];
   const agora = new Date().toISOString();
   for (const [id, v] of mapa) {
-    sets.push([`assinaturasPub/${id}`, { ...v, atualizadoEm: agora }]);
+    // monta o doc campo a campo: `undefined` é rejeitado pelo Firestore
+    const docPub: Record<string, unknown> = {
+      status: v.status,
+      vence: v.vence,
+      atualizadoEm: agora,
+    };
+    if (v.ident.hNome) docPub.hNome = v.ident.hNome;
+    if (v.ident.hTel) docPub.hTel = v.ident.hTel;
+    if (v.ident.hEmail) docPub.hEmail = v.ident.hEmail;
+    sets.push([`assinaturasPub/${id}`, docPub]);
   }
   for (const id of conhecidos) if (!mapa.has(id)) dels.push(`assinaturasPub/${id}`);
   if (sets.length || dels.length) await gravarLote(sets, dels);
@@ -362,8 +405,27 @@ async function aoMudarLocal(prev: Data, next: Data): Promise<void> {
   const vistoCaixa = remotoExiste.get('meta/caixa');
   const caixaIgual = JSON.stringify(prev.caixa) === JSON.stringify(next.caixa);
   if (vistoCaixa !== undefined && (!vistoCaixa || !caixaIgual)) {
+    // Guarda contra sobrescrever um remoto mais novo com base local velha:
+    // se outro aparelho gravou depois da última vez que vimos o caixa, o
+    // remoto vence (regra do sync) e esta edição local é descartada.
+    if (vistoCaixa) {
+      try {
+        const r = await getDoc(doc(db, 'meta', 'caixa'));
+        const re = r.exists()
+          ? (r.data() as { atualizadoEm?: string }).atualizadoEm
+          : undefined;
+        if (re && caixaVistoEm && re > caixaVistoEm) return;
+      } catch {
+        return; // sem ler o remoto, não arrisca apagar o dado do outro aparelho
+      }
+    }
     try {
-      await setDoc(doc(db, 'meta', 'caixa'), paraDoc(next.caixa));
+      const agora = new Date().toISOString();
+      await setDoc(doc(db, 'meta', 'caixa'), {
+        ...paraDoc(next.caixa),
+        atualizadoEm: agora,
+      });
+      caixaVistoEm = agora;
     } catch (e) {
       console.error('[sync] falha ao gravar meta/caixa:', e);
     }
@@ -421,8 +483,11 @@ function assinarDoc(nome: DocNome): () => void {
       if (nome === 'config') {
         if (d.config) patch.config = d.config;
         if (d.pix) patch.pix = d.pix;
-      } else if (d.caixa) {
-        patch.caixa = d.caixa;
+      } else {
+        // `meta/caixa` é gravado FLAT: ler `d.caixa` deixava o snapshot nunca
+        // aplicado e cada aparelho mostrava só o próprio localStorage (PC ≠ celular)
+        const c = caixaDoDoc(d as Record<string, unknown>);
+        if (c) patch.caixa = c;
       }
       applyRemotePatch(patch);
     },
@@ -433,6 +498,46 @@ function assinarDoc(nome: DocNome): () => void {
 /* ============================================================
    Bootstrap
    ============================================================ */
+
+/** assina os alvos sensíveis e completa o seed quando o papel vira admin */
+function virarAdmin(): void {
+  for (const alvo of COLECOES) {
+    if (alvo.adminOnly) unsubsAdmin.push(assinarColecao(alvo));
+  }
+  unsubsAdmin.push(assinarDoc('caixa'));
+  tentarSemearPendentes();
+}
+
+/**
+ * Roda no retorno ao primeiro plano (troca de app/aba, rede voltou):
+ * reavalia o papel admin (uma avaliação que falhou offline nunca mais rodava)
+ * e puxa `meta/caixa` + `meta/config` na hora, sem esperar o snapshot.
+ */
+async function revalidar(): Promise<void> {
+  if (!firebaseReady || !db || !auth || !visto.has('__auth__')) return;
+  try {
+    const u = auth.currentUser;
+    if (u && !isAdmin && (await ehAdmin(u))) {
+      isAdmin = true;
+      virarAdmin();
+    }
+    if (isAdmin) {
+      const r = await getDoc(doc(db, 'meta', 'caixa'));
+      if (r.exists()) {
+        const c = caixaDoDoc(r.data() as Record<string, unknown>);
+        if (c) applyRemotePatch({ caixa: c });
+      }
+    }
+    const g = await getDoc(doc(db, 'meta', 'config'));
+    if (g.exists()) {
+      const d = g.data() as Partial<Data>;
+      const patch: Partial<Data> = {};
+      if (d.config) patch.config = d.config;
+      if (d.pix) patch.pix = d.pix;
+      applyRemotePatch(patch);
+    }
+  } catch {}
+}
 
 /** Chame uma vez (App). Idempotente. */
 export function startSync(): void {
@@ -448,24 +553,28 @@ export function startSync(): void {
       visto.add('__auth__');
       isAdmin = novo;
       for (const alvo of COLECOES) {
-        if (!alvo.adminOnly || isAdmin) assinarColecao(alvo);
+        if (!alvo.adminOnly) assinarColecao(alvo);
       }
       assinarDoc('config');
-      if (isAdmin) unsubsAdmin.push(assinarDoc('caixa'));
+      if (isAdmin) virarAdmin();
       return;
     }
     if (novo === isAdmin) return;
     isAdmin = novo;
     if (novo) {
-      for (const alvo of COLECOES) {
-        if (alvo.adminOnly) unsubsAdmin.push(assinarColecao(alvo));
-      }
-      unsubsAdmin.push(assinarDoc('caixa'));
-      tentarSemearPendentes();
+      virarAdmin();
     } else {
       // saiu do painel: para de ouvir os dados sensíveis
       unsubsAdmin.forEach((f) => f());
       unsubsAdmin = [];
     }
   });
+
+  // "sempre atualiza": ao voltar pro primeiro plano, reconcilia com o remoto
+  const aoVoltar = () => {
+    if (document.visibilityState === 'visible') void revalidar();
+  };
+  document.addEventListener('visibilitychange', aoVoltar);
+  window.addEventListener('focus', aoVoltar);
+  window.addEventListener('online', aoVoltar);
 }

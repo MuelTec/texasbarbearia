@@ -32,6 +32,7 @@ import {
   fmtBRL,
   uid,
   metodosDe,
+  taxaCartao,
   ENTRA_NO_CAIXA,
   type CaixaFechamento,
   type CaixaMov,
@@ -201,7 +202,7 @@ function ListaMov({
    Página
    ============================================================ */
 export default function AdminCaixa() {
-  const [{ agendamentos, assinaturas, caixa, formasPagamento }, update] =
+  const [{ agendamentos, assinaturas, caixa, formasPagamento, config }, update] =
     useStore();
 
   const [saldoIni, setSaldoIni] = useState('');
@@ -261,18 +262,27 @@ export default function AdminCaixa() {
 
   const totalFiado = porMetodo.fiado ?? 0;
 
+  /** taxa da maquininha sobre o cartão desde a abertura (crédito/débito) */
+  const totalTaxa = useMemo(
+    () =>
+      entradasAg.reduce((s, a) => s + taxaCartao(config, a.pagamento, a.preco), 0) +
+      entradasVd.reduce((s, v) => s + taxaCartao(config, v.metodo, v.valor), 0),
+    [entradasAg, entradasVd, config]
+  );
+
   /* ---------- movimentação manual ---------- */
   const totalSaidas = caixa.saidas.reduce((s, x) => s + x.valor, 0);
   const totalSuplementos = caixa.suplementos.reduce((s, x) => s + x.valor, 0);
   const totalSangrias = caixa.sangrias.reduce((s, x) => s + x.valor, 0);
 
-  /* saldo = inicial + entradas − saídas + suplementos − sangrias */
+  /* saldo = inicial + entradas − saídas + suplementos − sangrias − taxa cartão */
   const saldoCaixa =
     caixa.saldoInicial +
     totalEntradas -
     totalSaidas +
     totalSuplementos -
-    totalSangrias;
+    totalSangrias -
+    totalTaxa;
 
   /* ---------- formas no relatório ---------- */
   const visiveis = useMemo(() => {
@@ -384,6 +394,7 @@ export default function AdminCaixa() {
       suplementos: totalSuplementos,
       sangrias: totalSangrias,
       saldoFinal: saldoCaixa,
+      taxa: totalTaxa,
       metodos: { ...porMetodo },
     };
     update((d) => ({
@@ -458,6 +469,7 @@ export default function AdminCaixa() {
         'Saídas',
         'Suplementos',
         'Sangrias',
+        'Taxa cartão',
         'Saldo final',
         ...ids.map((id) => nomeDe(id)),
       ],
@@ -472,6 +484,7 @@ export default function AdminCaixa() {
         num(totalSaidas),
         num(totalSuplementos),
         num(totalSangrias),
+        num(totalTaxa),
         num(saldoCaixa),
         ...ids.map((id) => num(porMetodo[id] ?? 0)),
       ]);
@@ -487,6 +500,7 @@ export default function AdminCaixa() {
         num(f.saidas),
         num(f.suplementos ?? 0),
         num(f.sangrias ?? 0),
+        num(f.taxa ?? 0),
         num(f.saldoFinal),
         ...ids.map((id) => num(m[id] ?? 0)),
       ]);
@@ -657,6 +671,7 @@ export default function AdminCaixa() {
                 {fmtBRL(totalEntradas)} − saídas {fmtBRL(totalSaidas)} +
                 suplementos {fmtBRL(totalSuplementos)} − sangrias{' '}
                 {fmtBRL(totalSangrias)}
+                {totalTaxa > 0 && <> − taxa cartão {fmtBRL(totalTaxa)}</>}
               </div>
             </div>
             <div className="caixa-saldo__v">{fmtBRL(saldoCaixa)}</div>
@@ -671,6 +686,14 @@ export default function AdminCaixa() {
               <Metodo key={id} id={id} />
             ))}
           </div>
+          {totalTaxa > 0 && (
+            <p className="muted" style={{ fontSize: 15, margin: '8px 0 0' }}>
+              <CreditCard size={13} style={{ verticalAlign: '-2px' }} /> Taxa da
+              maquininha de <b>{fmtBRL(totalTaxa)}</b> (crédito/débito) já foi{' '}
+              <b>descontada</b> do saldo — é o que a operadora cobra pela
+              máquina.
+            </p>
+          )}
           {totalFiado > 0 && (
             <p className="muted" style={{ fontSize: 15, margin: '8px 0 0' }}>
               <FileText size={13} style={{ verticalAlign: '-2px' }} /> Fiado de{' '}
@@ -916,8 +939,9 @@ export default function AdminCaixa() {
                     entradas {fmtBRL(f.entradas)} · saídas{' '}
                     {fmtBRL(f.saidas)} · suplementos{' '}
                     {fmtBRL(f.suplementos ?? 0)} · sangrias{' '}
-                    {fmtBRL(f.sangrias ?? 0)} · inicial{' '}
-                    {fmtBRL(f.saldoInicial)}
+                    {fmtBRL(f.sangrias ?? 0)}
+                    {(f.taxa ?? 0) > 0 && <> · taxa {fmtBRL(f.taxa!)}</>} ·
+                    inicial {fmtBRL(f.saldoInicial)}
                   </span>
                   <span className="muted" style={{ fontSize: 14 }}>
                     {linhas.length

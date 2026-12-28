@@ -10,9 +10,11 @@ import {
   type Assinatura,
 } from '../lib/store';
 import { novoTxid } from '../lib/pix';
+import { useAuth } from '../lib/auth';
 
 export default function Planos() {
   const [{ planos, servicos }, update] = useStore();
+  const { user } = useAuth();
   const [passo, setPasso] = useState<'lista' | 'dados' | 'pix' | 'ok'>('lista');
   const [planoId, setPlanoId] = useState<string | null>(null);
   const [nome, setNome] = useState('');
@@ -51,6 +53,8 @@ export default function Planos() {
       valor: plano.precoMensal,
       nome: nome.trim(),
       whatsapp: whats.trim(),
+      // e-mail da conta logada: chave da validação automática do badge
+      email: user?.email ?? undefined,
       txid: novoTxid('PLANO'),
       status: 'pendente',
       criadoEm: new Date().toISOString(),

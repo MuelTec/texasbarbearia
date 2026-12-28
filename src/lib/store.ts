@@ -62,6 +62,9 @@ export interface Config {
   datasFechadas?: string[];
   /** Nº de faltas antes de exigir pagamento adiantado (0 = desligado) */
   faltasLimite?: number;
+  /** Taxa da maquininha — cartão (crédito/débito) fechado na máquina */
+  taxaCredito?: Taxa;
+  taxaDebito?: Taxa;
 }
 
 /** Chave Pix estática do salão (BR Code sai com o valor já preenchido) */
@@ -69,6 +72,13 @@ export interface PixConfig {
   chave: string;   // chave Pix (telefone, e-mail, CPF/CNPJ ou EVP)
   nome: string;    // nome do recebedor (máx. 25 no BR Code)
   cidade: string;  // cidade (máx. 15 no BR Code)
+}
+
+/** Taxa da maquininha por bandeira (cartão fechado na máquina no balcão) */
+export interface Taxa {
+  tipo: 'percent' | 'fixo';
+  /** percent: 0–100 · fixo: R$ cobrado por lançamento */
+  valor: number;
 }
 
 /** Cliente da base real (importada do CSV da lista de clientes) */
@@ -164,6 +174,10 @@ export interface Assinatura {
   valor: number;
   nome: string;
   whatsapp: string;
+  /** e-mail do assinante quando conhecido (chave da validação automática) */
+  email?: string;
+  /** Código do cliente (TX-XXXXXX) — só o painel gera/exibe (registro do adm) */
+  codigo?: string;
   txid: string;
   status: 'pendente' | 'confirmado' | 'cancelado';
   criadoEm: string;
@@ -306,6 +320,8 @@ export interface CaixaFechamento {
   suplementos: number;
   sangrias: number;
   saldoFinal: number;
+  /** total de taxa de maquininha já descontado no saldo final */
+  taxa?: number;
   /** total recebido por forma de pagamento */
   metodos: Record<string, number>;
   /** campos legados (registros antigos) */
@@ -362,6 +378,19 @@ export interface Caixa {
  * (aparece como "a receber").
  */
 export const ENTRA_NO_CAIXA = (m: string) => m !== 'fiado';
+
+/**
+ * Taxa da maquininha cobrada num lançamento no cartão.
+ * Crédito e débito têm taxas independentes (Config); 0 = sem taxa configurada.
+ * Fixo é por lançamento; o teto evita a taxa estornar o próprio valor.
+ */
+export const taxaCartao = (cfg: Config, metodo: string, valor: number): number => {
+  const t =
+    metodo === 'credito' ? cfg.taxaCredito : metodo === 'debito' ? cfg.taxaDebito : undefined;
+  if (!t || !(t.valor > 0)) return 0;
+  const v = t.tipo === 'percent' ? (valor * t.valor) / 100 : t.valor;
+  return Math.min(v, valor);
+};
 
 export interface Data {
   servicos: Servico[];
