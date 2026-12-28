@@ -75,10 +75,6 @@ const NOME_PAG: Record<string, string> = {
   pacote: 'Pacote',
   credito_cliente: 'Crédito Cliente',
 };
-const IDS_VALIDOS = [
-  'pix', 'credito', 'debito', 'dinheiro', 'vale',
-  'pago_agendamento', 'fiado', 'fiado_recebido', 'pacote', 'credito_cliente',
-];
 /** operações internas — só o painel pode marcar */
 const SO_PAINEL = ['fiado', 'fiado_recebido'];
 
@@ -320,7 +316,9 @@ export default function Agendar() {
               <div className="info-row">
                 <span className="info-row__k">Pagamento</span>
                 <span className="info-row__v">
-                  {NOME_PAG[ok.pagamento] ?? ok.pagamento}
+                  {formasPagamento.find((f) => f.id === ok.pagamento)?.nome ??
+                    NOME_PAG[ok.pagamento] ??
+                    ok.pagamento}
                 </span>
               </div>
             </div>
@@ -670,7 +668,6 @@ export default function Agendar() {
             {formasPagamento
               .filter(
                 (f) =>
-                  IDS_VALIDOS.includes(f.id) &&
                   f.ativo &&
                   !SO_PAINEL.includes(f.id) &&
                   (!exigeAdiantado || f.id === 'pix') &&

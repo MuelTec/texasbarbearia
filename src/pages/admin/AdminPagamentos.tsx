@@ -1,7 +1,22 @@
 import { useState } from 'react';
-import { Check, Star, CalendarDays, X, Hourglass, PartyPopper } from 'lucide-react';
+import { Check, Star, CalendarDays, X, Hourglass, PartyPopper, Plus } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import { useStore, uid } from '../../lib/store';
+
+/** Métodos padrão — o id canônico dá ícone, descrição e a taxa da maquininha */
+const PADROES: Array<[string, string]> = [
+  ['credito', 'Cartão de crédito'],
+  ['debito', 'Cartão de débito'],
+  ['dinheiro', 'Dinheiro'],
+  ['cartao', 'Cartão (crédito ou débito)'],
+  ['pix', 'Pix (valor calculado)'],
+  ['vale', 'Vale / crédito do cliente'],
+  ['pago_agendamento', 'Pago no Agendamento'],
+  ['fiado', 'Fiado'],
+  ['fiado_recebido', 'Fiado Recebido'],
+  ['pacote', 'Pacote'],
+  ['credito_cliente', 'Crédito Cliente'],
+];
 
 /** Formas de pagamento — ativar/desativar e configurar Pix (pedido #3) */
 export default function AdminPagamentos() {
@@ -10,6 +25,8 @@ export default function AdminPagamentos() {
   const [nome, setNome] = useState(data.pix.nome);
   const [cidade, setCidade] = useState(data.pix.cidade);
   const [salvo, setSalvo] = useState(false);
+  const [padraoSel, setPadraoSel] = useState('');
+  const [novoNome, setNovoNome] = useState('');
 
   const salvarPix = () => {
     update((d) => ({ ...d, pix: { chave: chave.trim(), nome, cidade } }));
@@ -31,13 +48,43 @@ export default function AdminPagamentos() {
   };
 
   const add = () => {
-    const nome = prompt('Nome da forma de pagamento:');
-    if (!nome) return;
-    update((d) => ({
-      ...d,
-      formasPagamento: [...d.formasPagamento, { id: uid(), nome, ativo: true, obs: '' }],
-    }));
+    const id = padraoSel;
+    const nomeNovo = (
+      id ? (PADROES.find((p) => p[0] === id)?.[1] ?? '') : novoNome
+    ).trim();
+    if (!nomeNovo) return;
+    update((d) => {
+      const existente =
+        d.formasPagamento.find((f) => f.id === id) ??
+        d.formasPagamento.find(
+          (f) => f.nome.trim().toLowerCase() === nomeNovo.toLowerCase()
+        );
+      // já existe (mesmo id ou mesmo nome) → reativa em vez de duplicar
+      if (existente) {
+        return {
+          ...d,
+          formasPagamento: d.formasPagamento.map((f) =>
+            f.id === existente.id ? { ...f, ativo: true } : f
+          ),
+        };
+      }
+      return {
+        ...d,
+        formasPagamento: [
+          ...d.formasPagamento,
+          { id: id || uid(), nome: nomeNovo, ativo: true, obs: '' },
+        ],
+      };
+    });
+    setPadraoSel('');
+    setNovoNome('');
   };
+
+  // padrões que ainda não estão ativos (aparecem no select de adição)
+  const disponiveis = PADROES.filter(([id]) => {
+    const f = data.formasPagamento.find((x) => x.id === id);
+    return !f || !f.ativo;
+  });
 
   return (
     <AdminShell title="Formas de pagamento">
@@ -258,9 +305,58 @@ export default function AdminPagamentos() {
           </div>
         </div>
       ))}
-      <button className="btn btn--ghost" onClick={add}>
-        + Adicionar forma
-      </button>
+      {/* ---- caixa de seleção e adição ---- */}
+      <div className="card" style={{ padding: 14 }}>
+        <b>
+          <Plus size={15} style={{ verticalAlign: '-3px' }} /> Adicionar forma de
+          pagamento
+        </b>
+        <div
+          style={{
+            display: 'flex',
+            gap: 10,
+            flexWrap: 'wrap',
+            alignItems: 'end',
+            marginTop: 10,
+          }}
+        >
+          <div className="field" style={{ marginBottom: 0, flex: '1 1 200px', minWidth: 0 }}>
+            <label>Selecionar padrão</label>
+            <select value={padraoSel} onChange={(e) => setPadraoSel(e.target.value)}>
+              <option value="">— escolher —</option>
+              {disponiveis.map(([id, n]) => (
+                <option key={id} value={id}>
+                  {n}
+                </option>
+              ))}
+              {disponiveis.length === 0 && (
+                <option value="" disabled>
+                  Todos os padrões já estão ativos
+                </option>
+              )}
+            </select>
+          </div>
+          <div className="field" style={{ marginBottom: 0, flex: '1 1 200px', minWidth: 0 }}>
+            <label>Ou nome personalizado</label>
+            <input
+              value={novoNome}
+              onChange={(e) => setNovoNome(e.target.value)}
+              placeholder="Ex.: Vale-presente"
+              disabled={!!padraoSel}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') add();
+              }}
+            />
+          </div>
+          <button className="btn" onClick={add}>
+            <Plus size={16} /> Adicionar
+          </button>
+        </div>
+        <p className="muted" style={{ fontSize: 14, margin: '10px 0 0' }}>
+          A forma nova aparece na escolha de pagamento do cliente e no relatório
+          do caixa. Se o nome já existir, ela só é reativada.
+        </p>
+      </div>
     </AdminShell>
   );
 }

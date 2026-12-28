@@ -35,6 +35,10 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
     }));
 
   const formas = formasPagamento.filter((f) => f.ativo);
+  // mantém o método válido: se o escolhido sumiu da lista, volta pra 1ª forma
+  const metodoOk = formas.some((f) => f.id === metodo)
+    ? metodo
+    : (formas[0]?.id ?? 'dinheiro');
 
   return (
     <div
@@ -120,7 +124,7 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
           <>
             <div className="field" style={{ marginTop: 12 }}>
               <label>Forma de pagamento da venda</label>
-              <select value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+              <select value={metodoOk} onChange={(e) => setMetodo(e.target.value)}>
                 {formas.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.nome}
@@ -162,7 +166,7 @@ export function OferecerProdutos({ nomeCliente, onConcluir, onPular }: Props) {
             onClick={() =>
               onConcluir(
                 itens.map((x) => ({ produtoId: x.p.id, qtd: x.q })),
-                metodo
+                metodoOk
               )
             }
             style={{ flex: 1 }}

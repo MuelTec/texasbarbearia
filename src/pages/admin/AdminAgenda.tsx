@@ -87,10 +87,6 @@ const NOME_PAG: Record<string, string> = {
   pacote: 'Pacote',
   credito_cliente: 'Crédito Cliente',
 };
-const PAG_IDS = [
-  'pix', 'credito', 'debito', 'dinheiro', 'vale', 'cartao',
-  'pago_agendamento', 'fiado', 'fiado_recebido', 'pacote', 'credito_cliente',
-];
 
 /** grade de horários das janelas do salão (passo de 30 min) */
 const GRADE: string[] = (() => {
@@ -322,14 +318,16 @@ function FormAgendamento({
       .filter(
         (f) =>
           f.ativo &&
-          PAG_IDS.includes(f.id) &&
           (f.id !== 'pacote' || temPlano)
       )
       .map((f) => ({ id: f.id, nome: f.nome }));
     if (inicial && !base.some((b) => b.id === inicial.pagamento))
       base.unshift({
         id: inicial.pagamento,
-        nome: NOME_PAG[inicial.pagamento] ?? inicial.pagamento,
+        nome:
+          formas.find((f) => f.id === inicial.pagamento)?.nome ??
+          NOME_PAG[inicial.pagamento] ??
+          inicial.pagamento,
       });
     if (!base.length) base.push({ id: 'pix', nome: 'Pix' });
     return base;
