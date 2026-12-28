@@ -37,6 +37,23 @@ const PASSOS = ['Serviço', 'Horário', 'Seus dados', 'Pagamento'];
 
 type Pagamento = Agendamento['pagamento'];
 
+/** dados do cadastro feito neste aparelho (pula o passo "Seus dados") */
+const KEY_CLIENTE = 'texas-cliente';
+type DadosCliente = { nome: string; whats: string; email: string; aniv: string };
+const lerClienteSalvo = (): DadosCliente | null => {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY_CLIENTE) ?? 'null');
+    return d && typeof d === 'object' && typeof d.whats === 'string' ? d : null;
+  } catch {
+    return null;
+  }
+};
+const salvarCliente = (d: DadosCliente) => {
+  try {
+    localStorage.setItem(KEY_CLIENTE, JSON.stringify(d));
+  } catch {}
+};
+
 /** ícone e descrição por forma de pagamento (as do painel vêm de formasPagamento) */
 const ICO_PAG: Record<string, LucideIcon> = {
   pix: Zap,
@@ -165,6 +182,46 @@ export default function Agendar() {
     }
   }, [user]);
 
+  /**
+   * Cadastro já conhecido → o passo "Seus dados" pode ser pulado:
+   *  · cadastro anterior neste aparelho, ou
+   *  · logado com Google e agendamento anterior com o mesmo e-mail.
+   * Primeiro cadastro (nada disso) força o formulário completo — o telefone
+   * não vem do Google, é ele que identifica o cliente no painel.
+   */
+  const dadosSalvos = useMemo<DadosCliente | null>(() => {
+    const local = lerClienteSalvo();
+    if (local && local.whats.replace(/\D/g, '').length >= 10) return local;
+    const em = user?.email?.trim().toLowerCase();
+    if (em) {
+      const anteriores = agendamentos
+        .filter(
+          (a) =>
+            a.email?.trim().toLowerCase() === em &&
+            a.whatsapp.replace(/\D/g, '').length >= 10
+        )
+        .sort((x, y) => y.inicio.localeCompare(x.inicio));
+      const ultimo = anteriores[0];
+      if (ultimo)
+        return {
+          nome: ultimo.nome,
+          whats: ultimo.whatsapp,
+          email: ultimo.email ?? '',
+          aniv: ultimo.aniversario ?? '',
+        };
+    }
+    return null;
+  }, [user, agendamentos]);
+
+  useEffect(() => {
+    if (!dadosSalvos) return;
+    if (!nome) setNome(dadosSalvos.nome);
+    if (!whats) setWhats(dadosSalvos.whats);
+    if (!email) setEmail(dadosSalvos.email);
+    if (!aniv) setAniv(dadosSalvos.aniv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dadosSalvos]);
+
   // Disponibilidade = docs `slots` do Firestore (visão pública, sem nomes)
   // + agendamentos locais ainda não confirmados pelo remoto (criação/offline).
   // Assim um agendamento cancelado pelo painel é respeitado na hora (o slot
@@ -227,6 +284,9 @@ export default function Agendar() {
     if (pagamento === 'credito_cliente' && saldoCred < base) setPagamento(null);
   }, [pagamento, saldoCred, base]);
 
+  // tem cadastro completo em mãos? → pula o passo "Seus dados"
+  const temDados = Boolean(dadosSalvos) && whats.replace(/\D/g, '').length >= 10 && nome.trim().length >= 2;
+
   const podeContinuar =
     passo === 0
       ? Boolean(servicoId)
@@ -243,11 +303,17 @@ export default function Agendar() {
       setErro('Preencha nome e WhatsApp com DDD (campos obrigatórios).');
       return;
     }
-    if (passo < 3) setPasso(passo + 1);
+    if (passo < 3) setPasso(passo === 1 && temDados ? 3 : passo + 1);
   };
 
   const confirmar = () => {
     if (!servico || !dataSel || horaSel === null || !pagEfetivo) return;
+    // quem pulou o passo "Seus dados" passa por aqui: garante dados preenchidos
+    if (nome.trim().length < 2 || whats.replace(/\D/g, '').length < 10) {
+      setErro('Confirme seu nome e WhatsApp antes de finalizar.');
+      setPasso(2);
+      return;
+    }
     // crédito pode ter sido gasto em outra aba/aparelho entre o render e o clique
     if (pagEfetivo === 'credito_cliente' && saldoCred < total) {
       setErro('Seu saldo de crédito não cobre mais este valor.');
@@ -276,6 +342,13 @@ export default function Agendar() {
 
     update((d) => ({ ...d, agendamentos: [...d.agendamentos, novo] }));
     salvarMeuAgendamento(novo.id);
+    // cadastro completo: da próxima vez o passo "Seus dados" some
+    salvarCliente({
+      nome: novo.nome,
+      whats: novo.whatsapp,
+      email: novo.email ?? '',
+      aniv: novo.aniversario ?? '',
+    });
     // momento certo de pedir permissão: ele acabou de agendar
     if (
       typeof Notification !== 'undefined' &&
@@ -294,10 +367,10 @@ export default function Agendar() {
     setDataSel(null);
     setHoraSel(null);
     setPagamento(null);
-    setNome(user?.displayName ?? '');
-    setWhats('');
-    setEmail(user?.email ?? '');
-    setAniv('');
+    setNome(dadosSalvos?.nome || user?.displayName || '');
+    setWhats(dadosSalvos?.whats || '');
+    setEmail(dadosSalvos?.email || user?.email || '');
+    setAniv(dadosSalvos?.aniv || '');
   };
 
   // ---------- Tela de sucesso ----------
@@ -409,17 +482,20 @@ export default function Agendar() {
     );
   }
 
+  // indicador de passos: "Seus dados" some do cabeçalho quando já há cadastro
+  const passosVisiveis = temDados && passo !== 2 ? [0, 1, 3] : [0, 1, 2, 3];
+
   return (
     <>
       <AppBar />
       <main className="container">
         <div className="steps">
-          {PASSOS.map((p, i) => (
-            <div key={p} className={`steps__item ${i <= passo ? 'is-active' : ''}`} />
+          {passosVisiveis.map((i) => (
+            <div key={i} className={`steps__item ${i <= passo ? 'is-active' : ''}`} />
           ))}
         </div>
         <h1 style={{ fontSize: 27, margin: '4px 0 2px' }}>
-          {passo + 1}. {PASSOS[passo]}
+          {passosVisiveis.indexOf(passo) + 1}. {PASSOS[passo]}
         </h1>
 
         {/* ---------- 1. SERVIÇO ---------- */}
@@ -685,6 +761,21 @@ export default function Agendar() {
                 <span className="info-row__k">Cliente</span>
                 <span className="info-row__v">{nome}</span>
               </div>
+              {temDados && (
+                <div className="info-row">
+                  <span className="info-row__k">WhatsApp</span>
+                  <span className="info-row__v">
+                    {whats}{' '}
+                    <button
+                      className="btn btn--ghost btn--sm"
+                      style={{ marginLeft: 4 }}
+                      onClick={() => setPasso(2)}
+                    >
+                      alterar
+                    </button>
+                  </span>
+                </div>
+              )}
               {taxaSel > 0 && (
                 <>
                   <div className="info-row">
@@ -794,7 +885,10 @@ export default function Agendar() {
         {/* ---------- AÇÕES ---------- */}
         <div className="flow-actions">
           {passo > 0 && (
-            <button className="btn btn--ghost" onClick={() => setPasso(passo - 1)}>
+            <button
+              className="btn btn--ghost"
+              onClick={() => setPasso(passo === 3 && temDados ? 1 : passo - 1)}
+            >
               Voltar
             </button>
           )}
