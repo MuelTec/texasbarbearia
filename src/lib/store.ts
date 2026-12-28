@@ -143,7 +143,10 @@ export interface Agendamento {
   id: string;
   servicoId: string;
   servicoNome: string;
+  /** valor cobrado do cliente — no cartão já inclui a taxa da maquininha */
   preco: number;
+  /** taxa da maquininha embutida em `preco` no ato da cobrança (0 = sem taxa) */
+  taxaPaga?: number;
   inicio: string; // ISO
   fim: string;    // ISO
   nome: string;
@@ -164,6 +167,21 @@ export interface Agendamento {
     | 'credito_cliente';
   status: StatusAgendamento;
   criadoEm: string;
+}
+
+/**
+ * Lançamento de crédito de cliente (saldo em conta).
+ * Só o painel cria/estorna; o consumo é derivado dos agendamentos pagos
+ * com `credito_cliente` — o cliente apenas lê o próprio saldo.
+ */
+export interface CreditoMov {
+  id: string;
+  telefone: string; // só dígitos
+  nome: string;
+  valor: number; // + gera crédito, − estorna
+  motivo: string;
+  criadoEm: string; // ISO
+  agId?: string; // agendamento que gerou (evita duplicar / desfazer)
 }
 
 /** Assinatura de plano contratada pelo cliente (Pix manual) */
@@ -392,6 +410,82 @@ export const taxaCartao = (cfg: Config, metodo: string, valor: number): number =
   return Math.min(v, valor);
 };
 
+/** Total que o cliente paga no cartão: base + taxa somada (centavos certos) */
+export const totalComTaxa = (cfg: Config, metodo: string, base: number): number =>
+  Math.round((base + taxaCartao(cfg, metodo, base)) * 100) / 100;
+
+/** telefone comparável: só dígitos e sem o 55 do país na frente */
+export const telNormal = (s: string) => {
+  let d = (s ?? '').replace(/\D/g, '');
+  if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+  return d;
+};
+
+/**
+ * Saldo de crédito do cliente: lançamentos gerados − agendamentos já pagos
+ * com `credito_cliente` (cancelado/estornada devolve o crédito).
+ * O consumo é derivado — o cliente não escreve nada, só lê o próprio saldo.
+ */
+export const saldoCredito = (
+  d: { agendamentos: Agendamento[]; creditos?: CreditoMov[] },
+  tel: string
+): number => {
+  const alvo = telNormal(tel);
+  if (alvo.length < 10) return 0;
+  const gerado = (d.creditos ?? [])
+    .filter((c) => telNormal(c.telefone) === alvo)
+    .reduce((s, c) => s + c.valor, 0);
+  const usado = d.agendamentos
+    .filter(
+      (a) =>
+        a.pagamento === 'credito_cliente' &&
+        a.status !== 'cancelado' &&
+        a.status !== 'estornada' &&
+        telNormal(a.whatsapp) === alvo
+    )
+    .reduce((s, a) => s + a.preco, 0);
+  return Math.round((gerado - usado) * 100) / 100;
+};
+
+/**
+ * Crédito de cliente gerado por "Faltou" em pagamento já pago (Pix ou
+ * crédito usado). Dedupe por agendamento (`agId`): marcar/desmarcar faltou
+ * cria/remove o lançamento — o saldo nunca duplica.
+ */
+export const creditarFaltou = (
+  d: { creditos?: CreditoMov[] },
+  antes: Agendamento,
+  depois: Agendamento
+): CreditoMov[] => {
+  const creditos = d.creditos ?? [];
+  const pagPago =
+    depois.pagamento === 'pix' || depois.pagamento === 'credito_cliente';
+  if (
+    depois.status === 'faltou' &&
+    antes.status !== 'faltou' &&
+    pagPago &&
+    depois.preco > 0 &&
+    !creditos.some((c) => c.agId === depois.id)
+  ) {
+    return [
+      ...creditos,
+      {
+        id: uid(),
+        telefone: (depois.whatsapp ?? '').replace(/\D/g, ''),
+        nome: depois.nome,
+        valor: depois.preco,
+        motivo: `Faltou — ${depois.servicoNome}`,
+        criadoEm: new Date().toISOString(),
+        agId: depois.id,
+      },
+    ];
+  }
+  if (antes.status === 'faltou' && depois.status !== 'faltou') {
+    return creditos.filter((c) => c.agId !== depois.id);
+  }
+  return creditos;
+};
+
 export interface Data {
   servicos: Servico[];
   planos: Plano[];
@@ -408,6 +502,8 @@ export interface Data {
   espera: Espera[];
   /** guia de caixa: abertura, saídas e histórico */
   caixa: Caixa;
+  /** lançamentos de crédito de cliente (saldo em conta) */
+  creditos?: CreditoMov[];
   /** ocupações vindas do Firestore (disponibilidade pública) */
   slots: Ocupado[];
   /** marca que as migrações já rodaram (planos novo formato) */

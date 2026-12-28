@@ -13,13 +13,17 @@ import {
   Trash2,
   Download,
   Upload,
+  PiggyBank,
 } from 'lucide-react';
 import { AdminShell } from './AdminShell';
 import {
   useStore,
   uid,
+  fmtBRL,
   statusCliente,
   venceAssinatura,
+  saldoCredito,
+  telNormal,
   STATUS_CLIENTE,
   type Assinatura,
   type Cliente,
@@ -120,15 +124,63 @@ function WhatsBtn({ tel }: { tel: string }) {
 }
 
 export default function AdminClientes() {
-  const [{ clientes, agendamentos, assinaturas, planos }, update] = useStore();
+  const [{ clientes, agendamentos, assinaturas, planos, creditos }, update] = useStore();
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroId>('todos');
   const [limite, setLimite] = useState(50);
   const [listaAberta, setListaAberta] = useState(true);
   const [ausAberto, setAusAberto] = useState(true);
   const [planosAberto, setPlanosAberto] = useState(true);
+  const [credAberto, setCredAberto] = useState(true);
   const [limAus, setLimAus] = useState(20);
   const [novoCli, setNovoCli] = useState<{ nome: string; tel: string; email: string } | null>(null);
+  const [cred, setCred] = useState({ tel: '', nome: '', valor: '' });
+
+  /* ---------- crédito de cliente (geração manual + saldo) ---------- */
+  const gerarCredito = () => {
+    const tel = digitos(cred.tel);
+    const valor = Math.round(parseFloat(cred.valor.replace(/\s/g, '').replace(',', '.')) * 100) / 100;
+    if (tel.length < 10) return alert('Telefone incompleto (DDD + número).');
+    if (!Number.isFinite(valor) || valor <= 0) return alert('Valor inválido.');
+    update((d) => ({
+      ...d,
+      creditos: [
+        ...(d.creditos ?? []),
+        {
+          id: uid(),
+          telefone: tel,
+          nome: cred.nome.trim() || '(sem nome)',
+          valor,
+          motivo: 'Crédito manual do painel',
+          criadoEm: new Date().toISOString(),
+        },
+      ],
+    }));
+    setCred({ tel: '', nome: '', valor: '' });
+  };
+
+  /** quem tem movimentação de crédito: saldo por telefone */
+  const comCredito = useMemo(() => {
+    const tels = new Map<string, string>();
+    for (const c of creditos ?? []) {
+      const t = telNormal(c.telefone);
+      if (t.length >= 10 && !tels.has(t)) tels.set(t, c.nome);
+    }
+    for (const a of agendamentos) {
+      if (a.pagamento !== 'credito_cliente') continue;
+      const t = telNormal(a.whatsapp);
+      if (t.length >= 10 && !tels.has(t)) tels.set(t, a.nome);
+    }
+    return [...tels.entries()]
+      .map(([tel, nome]) => ({
+        tel,
+        nome: nome || '(sem nome)',
+        saldo: saldoCredito({ agendamentos, creditos }, tel),
+      }))
+      .filter((x) => x.saldo > 0)
+      .sort((a, b) => b.saldo - a.saldo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creditos, agendamentos]);
 
   /* ---------- adicionar / remover cliente da base ---------- */
   const addCliente = () => {
@@ -707,6 +759,103 @@ export default function AdminClientes() {
               })
             )}
           </div>
+        )}
+      </div>
+
+      {/* ---- crédito de clientes (saldo + geração manual) ---- */}
+      <div className="card cli-sec" style={{ marginTop: 12, padding: 14 }}>
+        <div className="cli-sec__head">
+          <b className="cli-sec__title">
+            <PiggyBank size={15} /> Crédito de clientes{' '}
+            <span className="badge badge--ok">{comCredito.length}</span>
+          </b>
+          <Toggle
+            aberto={credAberto}
+            set={setCredAberto}
+            rotulo="créditos"
+          />
+        </div>
+
+        {credAberto && (
+          <>
+            <div
+              className="card"
+              style={{ padding: 12, marginTop: 10, display: 'grid', gap: 8 }}
+            >
+              <b style={{ fontSize: 16 }}>Gerar crédito</b>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  alignItems: 'end',
+                }}
+              >
+                <div className="field" style={{ marginBottom: 0, flex: '1 1 150px', minWidth: 0 }}>
+                  <label>Telefone *</label>
+                  <input
+                    value={cred.tel}
+                    onChange={(e) => setCred({ ...cred, tel: e.target.value })}
+                    placeholder="(99) 99999-9999"
+                    inputMode="tel"
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: 0, flex: '1 1 150px', minWidth: 0 }}>
+                  <label>Nome</label>
+                  <input
+                    value={cred.nome}
+                    onChange={(e) => setCred({ ...cred, nome: e.target.value })}
+                    placeholder="Nome do cliente"
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: 0, flex: '0 1 110px', minWidth: 0 }}>
+                  <label>Valor (R$) *</label>
+                  <input
+                    value={cred.valor}
+                    onChange={(e) => setCred({ ...cred, valor: e.target.value })}
+                    placeholder="55,00"
+                    inputMode="decimal"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') gerarCredito();
+                    }}
+                  />
+                </div>
+                <button className="btn btn--sm" onClick={gerarCredito}>
+                  <PiggyBank size={14} /> Gerar
+                </button>
+              </div>
+              <p className="muted" style={{ fontSize: 14, margin: 0 }}>
+                O crédito aparece na hora na escolha de pagamento do cliente
+                (forma “Crédito Cliente”) quando cobrir o total do serviço.
+                Faltou em Pix ou crédito já gera sozinho.
+              </p>
+            </div>
+
+            <div className="cli-list" style={{ marginTop: 10 }}>
+              {comCredito.length === 0 ? (
+                <div className="dash-empty">Nenhum cliente com saldo de crédito.</div>
+              ) : (
+                comCredito.map((c) => (
+                  <div className="card cli-row" key={c.tel}>
+                    <div className="cli-av" aria-hidden>
+                      {iniciais(c.nome)}
+                    </div>
+                    <div className="cli-body">
+                      <b>{c.nome}</b>
+                      <div className="cli-meta">
+                        <span>{c.tel}</span>
+                        <span>saldo disponível</span>
+                      </div>
+                    </div>
+                    <div className="cli-side">
+                      <span className="badge badge--ok">{fmtBRL(c.saldo)}</span>
+                    </div>
+                    <WhatsBtn tel={c.tel} />
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
       </div>
 

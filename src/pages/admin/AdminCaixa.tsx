@@ -265,7 +265,12 @@ export default function AdminCaixa() {
   /** taxa da maquininha sobre o cartão desde a abertura (crédito/débito) */
   const totalTaxa = useMemo(
     () =>
-      entradasAg.reduce((s, a) => s + taxaCartao(config, a.pagamento, a.preco), 0) +
+      entradasAg.reduce(
+        // `taxaPaga` = taxa gravada no ato (preco já vem com a taxa somada);
+        // lançamento antigo sem `taxaPaga` cai no cálculo sobre o valor
+        (s, a) => s + (a.taxaPaga ?? taxaCartao(config, a.pagamento, a.preco)),
+        0
+      ) +
       entradasVd.reduce((s, v) => s + taxaCartao(config, v.metodo, v.valor), 0),
     [entradasAg, entradasVd, config]
   );

@@ -1,0 +1,96 @@
+// Auto-verificação da lógica nova (taxa somada + crédito de cliente).
+// Rodar: npx --yes tsx _assert.ts
+import {
+  taxaCartao,
+  totalComTaxa,
+  saldoCredito,
+  creditarFaltou,
+  type Agendamento,
+  type Config,
+} from './src/lib/store';
+
+let ok = 0;
+let falhas = 0;
+const eq = (rot: string, obt: unknown, esp: unknown) => {
+  const passa = JSON.stringify(obt) === JSON.stringify(esp);
+  if (passa) ok++;
+  else {
+    falhas++;
+    console.error(`✗ ${rot}: obtido ${JSON.stringify(obt)} ≠ esperado ${JSON.stringify(esp)}`);
+  }
+};
+
+const cfg = {
+  taxaCredito: { tipo: 'percent', valor: 5 },
+  taxaDebito: { tipo: 'percent', valor: 3 },
+} as unknown as Config;
+const cfgFixo = {
+  taxaCredito: { tipo: 'fixo', valor: 2 },
+  taxaDebito: { tipo: 'percent', valor: 0 },
+} as unknown as Config;
+
+// ---- taxa somada no cliente ----
+eq('crédito 5% soma no total', totalComTaxa(cfg, 'credito', 55), 57.75);
+eq('débito 3% soma no total', totalComTaxa(cfg, 'debito', 55), 56.65);
+eq('pix não leva taxa', totalComTaxa(cfg, 'pix', 55), 55);
+eq('arredonda pro centavo', totalComTaxa(cfg, 'credito', 49.99), 52.49);
+eq('taxa fixa R$2', totalComTaxa(cfgFixo, 'credito', 55), 57);
+eq('taxa 0 = desligada', totalComTaxa(cfgFixo, 'debito', 55), 55);
+eq('taxaCartao fixa tem teto no valor', taxaCartao(cfgFixo, 'credito', 1), 1);
+
+// ---- saldo de crédito ----
+const ag = (p: Partial<Agendamento>): Agendamento => ({
+  id: 'a1',
+  servicoId: 's1',
+  servicoNome: 'Corte',
+  preco: 55,
+  inicio: '',
+  fim: '',
+  nome: 'João',
+  whatsapp: '(11) 99999-9999',
+  pagamento: 'pix',
+  status: 'pendente',
+  criadoEm: '',
+  ...p,
+});
+const mov = (tel: string, valor: number, id = 'm1') => ({
+  id,
+  telefone: tel,
+  nome: 'João',
+  valor,
+  motivo: 'teste',
+  criadoEm: '',
+});
+
+eq('só lançamento = saldo cheio', saldoCredito({ agendamentos: [], creditos: [mov('11999999999', 50)] }, '11999999999'), 50);
+eq('agendamento pago com crédito desconta', saldoCredito({ agendamentos: [ag({ pagamento: 'credito_cliente' })], creditos: [mov('11999999999', 50)] }, '11999999999'), -5);
+eq('cancelado devolve o crédito', saldoCredito({ agendamentos: [ag({ pagamento: 'credito_cliente', status: 'cancelado' })], creditos: [mov('11999999999', 50)] }, '11999999999'), 50);
+eq('estornada devolve o crédito', saldoCredito({ agendamentos: [ag({ pagamento: 'credito_cliente', status: 'estornada' })], creditos: [mov('11999999999', 50)] }, '11999999999'), 50);
+eq('faltou continua consumido', saldoCredito({ agendamentos: [ag({ pagamento: 'credito_cliente', status: 'faltou' })], creditos: [mov('11999999999', 50)] }, '11999999999'), -5);
+eq('telefone com 55 do país casa', saldoCredito({ agendamentos: [ag({ pagamento: 'credito_cliente', whatsapp: '5511999999999' })], creditos: [mov('11999999999', 50)] }, '(11) 99999-9999'), -5);
+eq('telefone diferente não mexe', saldoCredito({ agendamentos: [], creditos: [mov('11999999999', 50)] }, '21988887777'), 0);
+eq('telefone vazio = 0', saldoCredito({ agendamentos: [], creditos: [mov('11999999999', 50)] }, ''), 0);
+eq('sem lançamento e sem crédito usado = 0', saldoCredito({ agendamentos: [], creditos: undefined }, '11999999999'), 0);
+
+// ---- crédito automático por faltou ----
+const movs = creditarFaltou({}, ag({ status: 'pendente' }), ag({ status: 'faltou' }));
+eq('faltou em Pix gera crédito', movs.length, 1);
+eq('crédito = preço cobrado', movs[0]?.valor, 55);
+eq('lançamento aponta o agendamento', movs[0]?.agId, 'a1');
+
+eq('faltou de novo não duplica', creditarFaltou({ creditos: movs }, ag({ status: 'faltou' }), ag({ status: 'faltou' })).length, 1);
+eq('desmarcar faltou remove o crédito', creditarFaltou({ creditos: movs }, ag({ status: 'faltou' }), ag({ status: 'confirmado' })).length, 0);
+eq('faltou em dinheiro não gera crédito', creditarFaltou({}, ag({ pagamento: 'dinheiro' }), ag({ pagamento: 'dinheiro', status: 'faltou' })).length, 0);
+eq('faltou com crédito do cliente gera crédito', creditarFaltou({}, ag({ pagamento: 'credito_cliente' }), ag({ pagamento: 'credito_cliente', status: 'faltou' })).length, 1);
+eq('sair de faltou sem crédito prévio não apaga nada', creditarFaltou({}, ag({ status: 'confirmado' }), ag({ status: 'confirmado' })).length, 0);
+
+// ---- ciclo completo: gerar → usar → faltou → desfazer ----
+const tel = '11999999999';
+const gerado = creditarFaltou({}, ag({ id: 'px', status: 'pendente' }), ag({ id: 'px', status: 'faltou' }));
+const usando = ag({ id: 'c1', pagamento: 'credito_cliente', status: 'confirmado' });
+eq('saldo depois de usar = 0', saldoCredito({ agendamentos: [usando], creditos: gerado }, tel), 0);
+const desfaz = creditarFaltou({ creditos: gerado }, ag({ id: 'px', status: 'faltou' }), ag({ id: 'px', status: 'pendente' }));
+eq('desfazer faltou devolve o saldo', saldoCredito({ agendamentos: [usando], creditos: desfaz }, tel), -55);
+
+console.log(`\n${ok} ok, ${falhas} falha(s)`);
+if (falhas > 0) process.exit(1);

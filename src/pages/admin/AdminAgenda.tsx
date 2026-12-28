@@ -22,10 +22,14 @@ import {
   uid,
   metaStatus,
   statusCliente,
+  taxaCartao,
+  totalComTaxa,
+  creditarFaltou,
   STATUS_AGENDAMENTO,
   STATUS_CLIENTE,
   type Agendamento,
   type Assinatura,
+  type Config,
   type FormaPagamento,
   type Servico,
   type StatusAgendamento,
@@ -227,6 +231,7 @@ type Payload = {
   servicoId: string;
   servicoNome: string;
   preco: number;
+  taxaPaga?: number;
   inicio: string;
   fim: string;
   pagamento: Agendamento['pagamento'];
@@ -238,6 +243,7 @@ function FormAgendamento({
   ags,
   formas,
   assinaturas,
+  config,
   inicial,
   onSalvar,
   onCancelar,
@@ -246,6 +252,7 @@ function FormAgendamento({
   ags: Agendamento[];
   formas: FormaPagamento[];
   assinaturas: Assinatura[];
+  config: Config;
   inicial?: Agendamento;
   onSalvar: (p: Payload) => void;
   onCancelar: () => void;
@@ -355,12 +362,15 @@ function FormAgendamento({
     if (isNaN(ini.getTime())) return setErro('Data/hora inválidas.');
     const fim = new Date(ini.getTime() + dur * 60000);
     setErro('');
+    // mesmo cálculo do cliente: no cartão a taxa da maquininha vai embutida
+    const t = taxaCartao(config, pag, servico.preco);
     onSalvar({
       nome: nome.trim(),
       whatsapp: whats.trim(),
       servicoId: servico.id,
       servicoNome: servico.nome,
-      preco: servico.preco,
+      preco: totalComTaxa(config, pag, servico.preco),
+      taxaPaga: t > 0 ? t : undefined,
       inicio: ini.toISOString(),
       fim: fim.toISOString(),
       pagamento: pag as Agendamento['pagamento'],
@@ -497,7 +507,7 @@ function FormAgendamento({
    Página
    ============================================================ */
 export default function AdminAgenda() {
-  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos, espera }, update] =
+  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos, espera, config }, update] =
     useStore();
 
   const agora = useMemo(() => new Date(), []);
@@ -587,6 +597,7 @@ export default function AdminAgenda() {
   const aplicarStatus = (a: Agendamento, novo: StatusAgendamento) =>
     update((d) => ({
       ...d,
+      creditos: creditarFaltou(d, a, { ...a, status: novo }),
       agendamentos: d.agendamentos.map((x) =>
         x.id === a.id ? { ...x, status: novo } : x
       ),
@@ -636,6 +647,8 @@ export default function AdminAgenda() {
     if (!ok) return;
     update((d) => ({
       ...d,
+      // apaga junto o crédito que este agendamento gerou (se houver)
+      creditos: (d.creditos ?? []).filter((c) => c.agId !== a.id),
       agendamentos: d.agendamentos.filter((x) => x.id !== a.id),
     }));
   };
@@ -649,7 +662,11 @@ export default function AdminAgenda() {
           criadoEm: new Date().toISOString(),
           ...p,
         };
-        return { ...d, agendamentos: [...d.agendamentos, novo] };
+        return {
+          ...d,
+          creditos: creditarFaltou(d, { ...novo, status: 'pendente' }, novo),
+          agendamentos: [...d.agendamentos, novo],
+        };
       }
       // editar algo de uma Finalizada → "Editada após Finalizada"
       const statusFinal =
@@ -658,10 +675,12 @@ export default function AdminAgenda() {
             ? 'editada'
             : p.status
           : p.status;
+      const merged = { ...orig, ...p, status: statusFinal };
       return {
         ...d,
+        creditos: creditarFaltou(d, orig, merged),
         agendamentos: d.agendamentos.map((x) =>
-          x.id === orig.id ? { ...x, ...p, status: statusFinal } : x
+          x.id === orig.id ? merged : x
         ),
       };
     });
@@ -1082,6 +1101,7 @@ export default function AdminAgenda() {
             ags={agendamentos}
             formas={formasPagamento}
             assinaturas={assinaturas}
+            config={config}
             inicial={form.inicial}
             onSalvar={salvarForm}
             onCancelar={() => setForm(null)}

@@ -9,7 +9,8 @@
 //      admin  → sobe/altera/apaga tudo
 //      público → só CRIA agendamento e assinatura (nunca altera/apaga)
 //  · snapshot remoto → applyRemotePatch (o remoto vence em conflito)
-//  · o visitante anônimo lê catálogo + `slots` (ocupação sem nomes);
+//  · o visitante anônimo lê catálogo, `slots` (ocupação sem nomes) e
+//    `creditos` (saldo de crédito — é o que libera a forma no agendamento);
 //    `agendamentos`, `assinaturas`, `clientes` e `caixa` são só do admin
 //  · assinaturas publicam também `assinaturasPub` (hash SHA-256 de
 //    email/telefone/nome + status) — é o que alimenta o badge "Plano Ativo"
@@ -52,7 +53,8 @@ type CampoArray =
   | 'assinaturas'
   | 'clientes'
   | 'produtos'
-  | 'espera';
+  | 'espera'
+  | 'creditos';
 
 interface Alvo {
   campo: CampoArray;
@@ -75,6 +77,9 @@ const COLECOES: Alvo[] = [
   { campo: 'clientes', nome: 'clientes', adminOnly: true, seed: true },
   { campo: 'produtos', nome: 'produtos', adminOnly: true, seed: true },
   { campo: 'espera', nome: 'espera', adminOnly: true, seed: false },
+  // crédito de cliente: o CLIENTE precisa ler o próprio saldo pra liberar a
+  // forma "Crédito Cliente" — leitura pública, escrita só do admin (regras)
+  { campo: 'creditos', nome: 'creditos', adminOnly: false, seed: true },
 ];
 
 type DocNome = 'config' | 'caixa';

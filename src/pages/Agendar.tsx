@@ -14,6 +14,8 @@ import {
   DIAS,
   uid,
   qtdFaltas,
+  taxaCartao,
+  saldoCredito,
   STATUS_CLIENTE,
   type Agendamento,
   type StatusCliente,
@@ -103,7 +105,7 @@ function LinhaCadastro({ st }: { st: StatusCliente | null }) {
 
 export default function Agendar() {
   const { user } = useAuth();
-  const [{ servicos, agendamentos, config, formasPagamento, slots: ocupRemote }, update] =
+  const [{ servicos, agendamentos, config, formasPagamento, creditos, slots: ocupRemote }, update] =
     useStore();
 
   const [passo, setPasso] = useState(0);
@@ -200,7 +202,7 @@ export default function Agendar() {
     }
   }, [passo, dur, ocupados, config]);
 
-  const total = servico ? precoAtual(servico) : 0;
+  const base = servico ? precoAtual(servico) : 0;
   const promoAtiva = servico ? temPromo(servico) && precoAtual(servico) !== servico.preco : false;
 
   // Sistema de falta: atingiu o limite → só confirma com Pix pago agora
@@ -212,6 +214,19 @@ export default function Agendar() {
   const exigeAdiantado = limiteFaltas > 0 && faltas >= limiteFaltas;
   const pagEfetivo: Pagamento | null = exigeAdiantado ? 'pix' : pagamento;
 
+  // Cartão (maquininha): taxa SOMADA — o cliente vê o total já com a taxa
+  const taxaSel = pagEfetivo ? taxaCartao(config, pagEfetivo, base) : 0;
+  const total = Math.round((base + taxaSel) * 100) / 100;
+
+  // saldo de crédito do cliente (só quem tem saldo ≥ total vê a opção)
+  const saldoCred = useMemo(
+    () => saldoCredito({ agendamentos, creditos }, whats),
+    [agendamentos, creditos, whats]
+  );
+  useEffect(() => {
+    if (pagamento === 'credito_cliente' && saldoCred < base) setPagamento(null);
+  }, [pagamento, saldoCred, base]);
+
   const podeContinuar =
     passo === 0
       ? Boolean(servicoId)
@@ -219,7 +234,8 @@ export default function Agendar() {
       ? Boolean(dataSel && horaSel !== null)
       : passo === 2
       ? nome.trim().length >= 2 && whats.replace(/\D/g, '').length >= 10
-      : Boolean(pagEfetivo);
+      : Boolean(pagEfetivo) &&
+        (pagEfetivo !== 'credito_cliente' || saldoCred >= total);
 
   const avancar = () => {
     setErro('');
@@ -232,6 +248,11 @@ export default function Agendar() {
 
   const confirmar = () => {
     if (!servico || !dataSel || horaSel === null || !pagEfetivo) return;
+    // crédito pode ter sido gasto em outra aba/aparelho entre o render e o clique
+    if (pagEfetivo === 'credito_cliente' && saldoCred < total) {
+      setErro('Seu saldo de crédito não cobre mais este valor.');
+      return;
+    }
     const inicio = new Date(dataSel);
     inicio.setHours(Math.floor(horaSel / 60), horaSel % 60, 0, 0);
     const fim = new Date(inicio.getTime() + servico.duracaoMin * 60000);
@@ -241,6 +262,7 @@ export default function Agendar() {
       servicoId: servico.id,
       servicoNome: servico.nome,
       preco: total,
+      taxaPaga: taxaSel > 0 ? taxaSel : undefined,
       inicio: inicio.toISOString(),
       fim: fim.toISOString(),
       nome: nome.trim(),
@@ -291,8 +313,17 @@ export default function Agendar() {
             </div>
             <h1 style={{ fontSize: 27, margin: '8px 0 4px' }}>Horário reservado!</h1>
             <p className="muted" style={{ fontSize: 19 }}>
-              {ok.servicoNome} · {fmtBRL(ok.preco)}
+              {ok.servicoNome} · {fmtBRL(ok.preco - (ok.taxaPaga ?? 0))}
+              {ok.taxaPaga
+                ? ` + ${fmtBRL(ok.taxaPaga)} de taxa = ${fmtBRL(ok.preco)}`
+                : ''}
             </p>
+            {ok.pagamento === 'credito_cliente' && (
+              <p className="muted" style={{ fontSize: 17, marginTop: -6 }}>
+                Usou seu crédito · saldo restante:{' '}
+                {fmtBRL(saldoCredito({ agendamentos, creditos }, ok.whatsapp))}
+              </p>
+            )}
             <div className="mt">
               <div className="info-row">
                 <span className="info-row__k">Data</span>
@@ -621,6 +652,7 @@ export default function Agendar() {
         {/* ---------- 4. PAGAMENTO ---------- */}
         {passo === 3 && servico && (
           <>
+            {erro && <p style={{ color: 'var(--danger)', fontSize: 18 }}>{erro}</p>}
             {exigeAdiantado && (
               <div
                 className="card mb"
@@ -653,6 +685,22 @@ export default function Agendar() {
                 <span className="info-row__k">Cliente</span>
                 <span className="info-row__v">{nome}</span>
               </div>
+              {taxaSel > 0 && (
+                <>
+                  <div className="info-row">
+                    <span className="info-row__k">Valor do serviço</span>
+                    <span className="info-row__v">{fmtBRL(base)}</span>
+                  </div>
+                  <div className="info-row">
+                    <span className="info-row__k">
+                      Taxa {pagEfetivo === 'credito' ? 'de crédito' : 'de débito'}
+                    </span>
+                    <span className="info-row__v" style={{ color: '#f59e0b' }}>
+                      + {fmtBRL(taxaSel)}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="info-row">
                 <span className="info-row__k">Total</span>
                 <span className="info-row__v" style={{ fontSize: 23 }}>
@@ -672,10 +720,13 @@ export default function Agendar() {
                   !SO_PAINEL.includes(f.id) &&
                   (!exigeAdiantado || f.id === 'pix') &&
                   // "Pacote / plano fechado" só pra quem tem plano ativo
-                  (f.id !== 'pacote' || stPub === 'plano')
+                  (f.id !== 'pacote' || stPub === 'plano') &&
+                  // "Crédito Cliente" só pra quem tem saldo que cobre o total
+                  (f.id !== 'credito_cliente' || saldoCred >= base)
               )
               .map((f) => {
                 const Ico = ICO_PAG[f.id] ?? CreditCard;
+                const taxaOp = taxaCartao(config, f.id, base);
                 return (
                   <button
                     key={f.id}
@@ -700,8 +751,16 @@ export default function Agendar() {
                     <div>
                       <b>{f.nome}</b>
                       <div className="muted" style={{ fontSize: 17 }}>
-                        {DESC_PAG[f.id] ?? f.obs}
+                        {f.id === 'credito_cliente'
+                          ? `Saldo disponível: ${fmtBRL(saldoCred)}`
+                          : DESC_PAG[f.id] ?? f.obs}
                       </div>
+                      {taxaOp > 0 && (
+                        <div style={{ fontSize: 16, color: '#f59e0b' }}>
+                          + {fmtBRL(taxaOp)} de taxa → total{' '}
+                          {fmtBRL(Math.round((base + taxaOp) * 100) / 100)}
+                        </div>
+                      )}
                     </div>
                     {pagEfetivo === f.id && (
                       <Check size={18} style={{ marginLeft: 'auto' }} />
