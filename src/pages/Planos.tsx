@@ -7,6 +7,8 @@ import {
   diasNome,
   fmtBRL,
   uid,
+  mascaraTel,
+  telValido,
   type Assinatura,
 } from '../lib/store';
 import { novoTxid } from '../lib/pix';
@@ -35,8 +37,8 @@ export default function Planos() {
   };
 
   const irPix = () => {
-    if (nome.trim().length < 2 || whats.replace(/\D/g, '').length < 10) {
-      setErro('Preencha nome e WhatsApp com DDD (campos obrigatórios).');
+    if (nome.trim().length < 2 || !telValido(whats)) {
+      setErro('Preencha nome e um WhatsApp válido com DDD (campos obrigatórios).');
       return;
     }
     setErro('');
@@ -149,7 +151,7 @@ export default function Planos() {
             <label>WhatsApp *</label>
             <input
               value={whats}
-              onChange={(e) => setWhats(e.target.value)}
+              onChange={(e) => setWhats(mascaraTel(e.target.value))}
               placeholder="(99) 99999-9999"
               inputMode="tel"
               autoComplete="tel"

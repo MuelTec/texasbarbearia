@@ -25,6 +25,8 @@ import {
   taxaCartao,
   formaCartao,
   totalComTaxa,
+  mascaraTel,
+  telValido,
   creditarFaltou,
   STATUS_AGENDAMENTO,
   STATUS_CLIENTE,
@@ -358,8 +360,8 @@ function FormAgendamento({
 
   const salvar = () => {
     if (!nome.trim()) return setErro('Informe o nome do cliente.');
-    if (whats.replace(/\D/g, '').length < 10)
-      return setErro('WhatsApp incompleto (DDD + número).');
+    if (!telValido(whats))
+      return setErro('WhatsApp inválido (DDD + número, ex.: (11) 91234-5678).');
     if (!servico) return setErro('Escolha o serviço.');
     const ini = new Date(`${data}T${hora}:00`);
     if (isNaN(ini.getTime())) return setErro('Data/hora inválidas.');
@@ -414,7 +416,7 @@ function FormAgendamento({
         <label>WhatsApp *</label>
         <input
           value={whats}
-          onChange={(e) => setWhats(e.target.value)}
+          onChange={(e) => setWhats(mascaraTel(e.target.value))}
           placeholder="(99) 99999-9999"
           inputMode="tel"
         />
@@ -964,7 +966,7 @@ export default function AdminAgenda() {
               <label>WhatsApp *</label>
               <input
                 value={espWhats}
-                onChange={(e) => setEspWhats(e.target.value)}
+                onChange={(e) => setEspWhats(mascaraTel(e.target.value))}
                 placeholder="(99) 99999-9999"
                 inputMode="tel"
               />
@@ -979,7 +981,7 @@ export default function AdminAgenda() {
             </div>
             <button
               className="btn"
-              disabled={!espNome.trim() || espWhats.replace(/\D/g, '').length < 10}
+              disabled={!espNome.trim() || !telValido(espWhats)}
               onClick={() => {
                 update((d) => ({
                   ...d,

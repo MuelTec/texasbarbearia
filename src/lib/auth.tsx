@@ -83,11 +83,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInGoogle = async () => {
     if (!auth || !googleProvider) return;
+    // Sempre pergunta qual conta usar — depois de "Sair", o cookie do Google
+    // faz o login silencioso na conta errada e o fluxo trava.
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch {
-      // popup bloqueado (iOS) → redirect
-      await signInWithRedirect(auth, googleProvider);
+    } catch (e) {
+      const code = (e as { code?: string })?.code ?? '';
+      // usuário fechou o popup → não é erro
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      // popup realmente bloqueado (iOS/Safari) → tenta por redirect
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+        } catch {}
+        return;
+      }
+      console.error('[auth] login Google falhou:', code, e);
+      alert('Não consegui abrir o login do Google. Tente de novo.');
     }
   };
 

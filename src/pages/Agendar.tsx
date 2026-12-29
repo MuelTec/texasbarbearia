@@ -17,6 +17,8 @@ import {
   taxaCartao,
   formaCartao,
   saldoCredito,
+  mascaraTel,
+  telValido,
   STATUS_CLIENTE,
   type Agendamento,
   type StatusCliente,
@@ -290,7 +292,7 @@ export default function Agendar() {
   }, [pagamento, saldoCred, base]);
 
   // tem cadastro completo em mãos? → pula o passo "Seus dados"
-  const temDados = Boolean(dadosSalvos) && whats.replace(/\D/g, '').length >= 10 && nome.trim().length >= 2;
+  const temDados = Boolean(dadosSalvos) && telValido(whats) && nome.trim().length >= 2;
 
   const podeContinuar =
     passo === 0
@@ -298,14 +300,14 @@ export default function Agendar() {
       : passo === 1
       ? Boolean(dataSel && horaSel !== null)
       : passo === 2
-      ? nome.trim().length >= 2 && whats.replace(/\D/g, '').length >= 10
+      ? nome.trim().length >= 2 && telValido(whats)
       : Boolean(pagEfetivo) &&
         (pagEfetivo !== 'credito_cliente' || saldoCred >= total);
 
   const avancar = () => {
     setErro('');
-    if (passo === 2 && (nome.trim().length < 2 || whats.replace(/\D/g, '').length < 10)) {
-      setErro('Preencha nome e WhatsApp com DDD (campos obrigatórios).');
+    if (passo === 2 && (nome.trim().length < 2 || !telValido(whats))) {
+      setErro('Preencha nome e um WhatsApp válido com DDD (campos obrigatórios).');
       return;
     }
     if (passo < 3) setPasso(passo === 1 && temDados ? 3 : passo + 1);
@@ -314,8 +316,8 @@ export default function Agendar() {
   const confirmar = () => {
     if (!servico || !dataSel || horaSel === null || !pagEfetivo) return;
     // quem pulou o passo "Seus dados" passa por aqui: garante dados preenchidos
-    if (nome.trim().length < 2 || whats.replace(/\D/g, '').length < 10) {
-      setErro('Confirme seu nome e WhatsApp antes de finalizar.');
+    if (nome.trim().length < 2 || !telValido(whats)) {
+      setErro('Confirme seu nome e um WhatsApp válido com DDD antes de finalizar.');
       setPasso(2);
       return;
     }
@@ -697,7 +699,7 @@ export default function Agendar() {
               <label>WhatsApp *</label>
               <input
                 value={whats}
-                onChange={(e) => setWhats(e.target.value)}
+                onChange={(e) => setWhats(mascaraTel(e.target.value))}
                 placeholder="(99) 99999-9999"
                 inputMode="tel"
                 autoComplete="tel"

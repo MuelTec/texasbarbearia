@@ -6,6 +6,8 @@ import {
   formaCartao,
   saldoCredito,
   creditarFaltou,
+  mascaraTel,
+  telValido,
   type Agendamento,
   type Config,
 } from './src/lib/store';
@@ -116,6 +118,21 @@ eq('forma extra Cartão de Credito é cartão', formaCartao({ id: 'w0n6z2mw', no
 eq('legado cartao é cartão', formaCartao({ id: 'cartao', nome: 'Cartão (crédito ou débito)' }), true);
 eq('pix não é cartão', formaCartao({ id: 'pix', nome: 'Pix' }), false);
 eq('vale não é cartão', formaCartao({ id: 'vale', nome: 'Vale / crédito do cliente' }), false);
+
+// ---- telefone: máscara e validação ----
+eq('máscara parcial (DDD)', mascaraTel('11'), '(11');
+eq('máscara fixo', mascaraTel('112345678'), '(11) 2345-678');
+eq('máscara celular', mascaraTel('11912345678'), '(11) 91234-5678');
+eq('máscara corta em 11 dígitos', mascaraTel('119123456789999'), '(11) 91234-5678');
+eq('máscara ignora letras', mascaraTel('abc11912345678'), '(11) 91234-5678');
+eq('máscara vazio', mascaraTel(''), '');
+eq('celular válido', telValido('(11) 91234-5678'), true);
+eq('fixo válido', telValido('(11) 2345-6789'), true);
+eq('com 55 do país', telValido('55 (11) 91234-5678'), true);
+eq('DDD inexistente', telValido('(00) 91234-5678'), false);
+eq('celular sem 9 inicial', telValido('(11) 81234-5678'), false);
+eq('curto demais', telValido('(11) 9123-456'), false);
+eq('sem DDD', telValido('91234-5678'), false);
 
 console.log(`\n${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);
