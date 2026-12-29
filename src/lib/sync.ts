@@ -39,6 +39,7 @@ import {
 import { hashChave } from './plano-pub';
 import { avisarNovoAgendamento } from './notify';
 import { ehAdminEmail } from './admins';
+import { lerIds } from '../components/AvisoCliente';
 
 /* ============================================================
    Alvos de sincronização
@@ -169,6 +170,29 @@ async function ehAdmin(u: User | null): Promise<boolean> {
     if (claims['role'] === 'admin') return true;
   } catch {}
   return ehAdminEmail(u.email);
+}
+
+/**
+ * O CLIENTE pode editar o próprio agendamento — mas só cancelar ou remarcar:
+ * os demais campos ficam intactos, o status só pode virar 'cancelado' e o
+ * agendamento tem que ser deste aparelho (ou desta conta Google).
+ * shortcut: as regras do Firestore não verificam dono (update público em
+ * `agendamentos`) — ids são aleatórios; se um dia quiser trancar de verdade,
+ * troque por coleção "pedidos" com login obrigatório.
+ */
+function edicaoClienteOK(antes: Agendamento, depois: Agendamento): boolean {
+  const em = auth?.currentUser?.email?.trim().toLowerCase();
+  const meu =
+    lerIds().includes(antes.id) ||
+    (!!em && (antes.email ?? '').trim().toLowerCase() === em);
+  if (!meu) return false;
+  const { id: _a1, status: s1, inicio: i1, fim: f1, ...r1 } = antes;
+  const { id: _b1, status: s2, inicio: i2, fim: f2, ...r2 } = depois;
+  if (JSON.stringify(r1) !== JSON.stringify(r2)) return false; // resto intacto
+  if (s1 === s2 && i1 === i2 && f1 === f2) return false; // nada mudou
+  if (['finalizada', 'faltou', 'cancelado', 'estornada'].includes(s1)) return false;
+  if (s2 !== s1 && s2 !== 'cancelado') return false; // status só → cancelado
+  return true;
 }
 
 /* ============================================================
@@ -364,7 +388,13 @@ async function aoMudarLocal(prev: Data, next: Data): Promise<void> {
         !isAdmin &&
         a === undefined &&
         (alvo.campo === 'agendamentos' || alvo.campo === 'assinaturas');
-      if (!isAdmin && !publicoCria) continue;
+      // e editar o próprio agendamento: cancelar ou remarcar (nada mais)
+      const publicoEdita =
+        !isAdmin &&
+        a !== undefined &&
+        alvo.campo === 'agendamentos' &&
+        edicaoClienteOK(a as Agendamento, x as Agendamento);
+      if (!isAdmin && !publicoCria && !publicoEdita) continue;
       sets.push([`${alvo.nome}/${x.id}`, paraDoc(x)]);
       if (alvo.campo === 'agendamentos') {
         sets.push([`slots/${x.id}`, paraDoc(slotDe(x as Agendamento))]);

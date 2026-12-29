@@ -15,6 +15,7 @@ import {
   uid,
   qtdFaltas,
   taxaCartao,
+  formaCartao,
   saldoCredito,
   STATUS_CLIENTE,
   type Agendamento,
@@ -138,6 +139,7 @@ export default function Agendar() {
   const [email, setEmail] = useState('');
   const [aniv, setAniv] = useState('');
   const [pagamento, setPagamento] = useState<Pagamento | null>(null);
+  const [bandeira, setBandeira] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const [ok, setOk] = useState<Agendamento | null>(null);
   // txid do Pix no passo de pagamento (fixo por sessão do formulário)
@@ -272,7 +274,10 @@ export default function Agendar() {
   const pagEfetivo: Pagamento | null = exigeAdiantado ? 'pix' : pagamento;
 
   // Cartão (maquininha): taxa SOMADA — o cliente vê o total já com a taxa
-  const taxaSel = pagEfetivo ? taxaCartao(config, pagEfetivo, base) : 0;
+  const bandeiras = (config.bandeiras ?? []).filter((b) => b.nome.trim());
+  const formaSel = formasPagamento.find((f) => f.id === pagEfetivo) ?? null;
+  const ehCartao = !!formaSel && formaCartao(formaSel);
+  const taxaSel = pagEfetivo ? taxaCartao(config, pagEfetivo, base, ehCartao ? bandeira ?? undefined : undefined) : 0;
   const total = Math.round((base + taxaSel) * 100) / 100;
 
   // saldo de crédito do cliente (só quem tem saldo ≥ total vê a opção)
@@ -336,6 +341,7 @@ export default function Agendar() {
       email: email.trim() || undefined,
       aniversario: aniv || undefined,
       pagamento: pagEfetivo,
+      bandeira: ehCartao && bandeira ? bandeira : undefined,
       status: 'pendente',
       criadoEm: new Date().toISOString(),
     };
@@ -367,6 +373,7 @@ export default function Agendar() {
     setDataSel(null);
     setHoraSel(null);
     setPagamento(null);
+    setBandeira(null);
     setNome(dadosSalvos?.nome || user?.displayName || '');
     setWhats(dadosSalvos?.whats || '');
     setEmail(dadosSalvos?.email || user?.email || '');
@@ -784,7 +791,15 @@ export default function Agendar() {
                   </div>
                   <div className="info-row">
                     <span className="info-row__k">
-                      Taxa {pagEfetivo === 'credito' ? 'de crédito' : 'de débito'}
+                      Taxa{' '}
+                      {pagEfetivo === 'credito'
+                        ? 'de crédito'
+                        : pagEfetivo === 'debito'
+                        ? 'de débito'
+                        : formaSel?.nome ?? 'do cartão'}
+                      {bandeira && bandeiras.some((b) => b.id === bandeira)
+                        ? ` · ${bandeiras.find((b) => b.id === bandeira)!.nome}`
+                        : ''}
                     </span>
                     <span className="info-row__v" style={{ color: '#f59e0b' }}>
                       + {fmtBRL(taxaSel)}
@@ -817,12 +832,22 @@ export default function Agendar() {
               )
               .map((f) => {
                 const Ico = ICO_PAG[f.id] ?? CreditCard;
-                const taxaOp = taxaCartao(config, f.id, base);
+                const taxaOp = taxaCartao(
+                  config,
+                  f.id,
+                  base,
+                  formaCartao(f) ? bandeira ?? bandeiras[0]?.id : undefined
+                );
                 return (
                   <button
                     key={f.id}
                     className="card"
-                    onClick={() => setPagamento(f.id as Pagamento)}
+                    onClick={() => {
+                      setPagamento(f.id as Pagamento);
+                      // primeira bandeira vira a padrão ao escolher o cartão
+                      if (formaCartao(f) && bandeiras.length && !bandeira)
+                        setBandeira(bandeiras[0].id);
+                    }}
                     style={{
                       display: 'flex',
                       width: '100%',
@@ -859,6 +884,30 @@ export default function Agendar() {
                   </button>
                 );
               })}
+
+            {ehCartao && bandeiras.length > 0 && (
+              <div style={{ marginBottom: 10 }}>
+                <p className="muted" style={{ fontSize: 16, margin: '4px 0 8px' }}>
+                  Qual bandeira?
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {bandeiras.map((b) => (
+                    <button
+                      key={b.id}
+                      className="btn btn--sm"
+                      onClick={() => setBandeira(b.id)}
+                      style={
+                        bandeira === b.id
+                          ? undefined
+                          : { background: 'var(--surface)', color: 'var(--ink)', border: '1px solid var(--border)' }
+                      }
+                    >
+                      {b.nome}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {pagEfetivo === 'pix' && (
               <PixCobranca

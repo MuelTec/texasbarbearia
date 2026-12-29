@@ -8,19 +8,14 @@ import { DEFAULT_HORARIOS } from '../lib/slots';
 import { useAuth } from '../lib/auth';
 import { zapLink } from '../lib/notify';
 
-/** Depoimentos fixos (aprovação do dono antes de trocar) */
-const DEPOIMENTOS = [
-  { nome: 'Marcos A.', nota: 5, txt: 'Melhor barbearia do Bacuri. Corte caprichado e sempre no horário.' },
-  { nome: 'João V.', nota: 5, txt: 'Atendimento nota 10, ambiente clean e preço justo. Recomendo!' },
-  { nome: 'Pedro H.', nota: 5, txt: 'Faço meu hábito semanal aqui desde 2021. Nunca me decepcionaram.' },
-];
-
 export default function Vitrine() {
   const [data] = useStore();
   const { role, demo } = useAuth();
   const cfg = data.config ?? {};
   const horarios = { ...DEFAULT_HORARIOS, ...(cfg.horarios ?? {}) };
   const verPainel = demo || role === 'admin';
+  // fotos da vitrine — cadastradas no painel (Configurações → Fotos da vitrine)
+  const fotos = (cfg.vitrineFotos ?? []).slice(0, 8);
   // toque-para-ligar e WhatsApp (some se o número não estiver cadastrado)
   const tel = (cfg.whatsProf ?? '').replace(/\D/g, '');
   const telHref = tel.length >= 10 ? `tel:+55${tel.slice(-11)}` : '';
@@ -70,16 +65,16 @@ export default function Vitrine() {
           </div>
         )}
 
-        <h2 className="section-title">O que dizem</h2>
-        <div style={{ display: 'grid', gap: 10 }}>
-          {DEPOIMENTOS.map((d) => (
-            <div className="card depo" key={d.nome}>
-              <span className="depo__nota">{'★'.repeat(d.nota)}</span>
-              <p className="depo__txt">“{d.txt}”</p>
-              <span className="depo__nome">— {d.nome}</span>
-            </div>
-          ))}
-        </div>
+        <h2 className="section-title">Fotos</h2>
+        {fotos.length > 0 ? (
+          <div className="fotos">
+            {fotos.map((src, i) => (
+              <img key={i} src={src} alt={`Foto da barbearia ${i + 1}`} loading="lazy" />
+            ))}
+          </div>
+        ) : (
+          <div className="card center muted">Em breve — fotos da casa.</div>
+        )}
 
         <h2 className="section-title">Cortes em destaque</h2>
         <Carrossel />

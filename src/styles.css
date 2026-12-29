@@ -205,11 +205,22 @@ button { font-family: inherit; }
 }
 .cta-flutuante:active { transform: scale(0.97); }
 
-/* ---------- Depoimentos (vitrine) ---------- */
-.depo { padding: 14px 16px; }
-.depo__nota { color: #f5b301; letter-spacing: 2px; font-size: 18px; }
-.depo__txt { font-size: 18px; margin: 6px 0 8px; line-height: 1.45; }
-.depo__nome { font-size: 17px; color: var(--ink-muted); }
+/* ---------- Fotos da vitrine (tela inicial) — 4 colunas, responsivo ---------- */
+.fotos {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.fotos img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+@media (max-width: 480px) {
+  .fotos { grid-template-columns: repeat(2, 1fr); }
+}
 
 /* ---------- Info rows ---------- */
 .info-row {

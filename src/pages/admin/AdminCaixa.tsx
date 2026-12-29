@@ -208,6 +208,7 @@ export default function AdminCaixa() {
   const [saldoIni, setSaldoIni] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const [lancAbertos, setLancAbertos] = useState(false);
+  const [periodo, setPeriodo] = useState<'semana' | 'mes' | 'trimestre' | 'ano'>('mes');
   const arquivoRef = useRef<HTMLInputElement>(null);
 
   /* ---------- nome da forma (catálogo do painel) ---------- */
@@ -261,6 +262,56 @@ export default function AdminCaixa() {
     .reduce((s, [, v]) => s + v, 0);
 
   const totalFiado = porMetodo.fiado ?? 0;
+
+  /* ---------- relatório por período (semana · mês · trimestre · ano) ----------
+     Movimento bruto desde o início do período — independe de a sessão do
+     caixa estar aberta (faturamento do período, não o saldo do caixa). */
+  const inicioPeriodo = useMemo(() => {
+    const d = new Date();
+    if (periodo === 'semana') d.setDate(d.getDate() - d.getDay()); // domingo
+    else if (periodo === 'mes') d.setDate(1);
+    else if (periodo === 'trimestre') d.setMonth(Math.floor(d.getMonth() / 3) * 3, 1);
+    else d.setMonth(0, 1); // ano
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }, [periodo]);
+  const desde = (iso: string) => new Date(iso).getTime() >= inicioPeriodo;
+
+  const perAg = agendamentos.filter(
+    (a) =>
+      (a.status === 'confirmado' ||
+        a.status === 'finalizada' ||
+        a.status === 'editada') &&
+      desde(a.inicio)
+  );
+  const perAss = assinaturas.filter(
+    (a) => a.status === 'confirmado' && desde(a.criadoEm)
+  );
+  const perVd = (caixa.vendas ?? []).filter((v) => desde(v.criadoEm));
+
+  const perPorMetodo: Record<string, number> = {};
+  for (const a of perAg) perPorMetodo[a.pagamento] = (perPorMetodo[a.pagamento] ?? 0) + a.preco;
+  for (const a of perAss) perPorMetodo.pix = (perPorMetodo.pix ?? 0) + a.valor;
+  for (const v of perVd) perPorMetodo[v.metodo] = (perPorMetodo[v.metodo] ?? 0) + v.valor;
+
+  const perEntradas = Object.entries(perPorMetodo)
+    .filter(([id]) => ENTRA_NO_CAIXA(id))
+    .reduce((s, [, v]) => s + v, 0);
+  const perTaxa =
+    perAg.reduce(
+      (s, a) => s + (a.taxaPaga ?? taxaCartao(config, a.pagamento, a.preco)),
+      0
+    ) + perVd.reduce((s, v) => s + taxaCartao(config, v.metodo, v.valor), 0);
+  const perSaidas = caixa.saidas.filter((x) => desde(x.criadoEm)).reduce((s, x) => s + x.valor, 0);
+  const perSup = caixa.suplementos.filter((x) => desde(x.criadoEm)).reduce((s, x) => s + x.valor, 0);
+  const perSang = caixa.sangrias.filter((x) => desde(x.criadoEm)).reduce((s, x) => s + x.valor, 0);
+  const perLiquido = perEntradas - perSaidas + perSup - perSang - perTaxa;
+  const perVisiveis = [
+    ...CORE_METODO,
+    ...Object.keys(perPorMetodo).filter(
+      (id) => !CORE_METODO.includes(id) && (perPorMetodo[id] ?? 0) > 0
+    ),
+  ];
 
   /** taxa da maquininha sobre o cartão desde a abertura (crédito/débito) */
   const totalTaxa = useMemo(
@@ -882,6 +933,97 @@ export default function AdminCaixa() {
           </div>
         </>
       )}
+
+      {/* ============ RELATÓRIO POR PERÍODO ============ */}
+      <h2 className="section-title">
+        <CalendarDays size={15} /> Relatório por período
+      </h2>
+      <div className="card">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          {(
+            [
+              ['semana', 'Semanal'],
+              ['mes', 'Mensal'],
+              ['trimestre', 'Trimestral'],
+              ['ano', 'Anual'],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              className={`btn btn--sm ${periodo === k ? '' : 'btn--ghost'}`}
+              onClick={() => setPeriodo(k)}
+            >
+              {l}
+            </button>
+          ))}
+          <span className="muted" style={{ fontSize: 15, alignSelf: 'center' }}>
+            desde {new Date(inicioPeriodo).toLocaleDateString('pt-BR')}
+          </span>
+        </div>
+        <div className="caixa-totais" style={{ marginBottom: 12 }}>
+          <div className="card" style={{ padding: 14 }}>
+            <div className="cli-stat__k">
+              <TrendingUp size={14} /> Entradas
+            </div>
+            <div className="dash-stat__v" style={{ color: '#22c55e' }}>
+              {fmtBRL(perEntradas)}
+            </div>
+            <div className="dash-stat__h">
+              {perAg.length} serviço(s) · {perAss.length} plano(s) · {perVd.length} venda(s)
+            </div>
+          </div>
+          <div className="card" style={{ padding: 14 }}>
+            <div className="cli-stat__k">
+              <TrendingDown size={14} /> Saídas + sangrias
+            </div>
+            <div className="dash-stat__v" style={{ color: '#f87171' }}>
+              {fmtBRL(perSaidas + perSang)}
+            </div>
+            <div className="dash-stat__h">
+              + suplementos {fmtBRL(perSup)}
+            </div>
+          </div>
+          <div className="card" style={{ padding: 14 }}>
+            <div className="cli-stat__k">
+              <CreditCard size={14} /> Taxa cartão
+            </div>
+            <div className="dash-stat__v" style={{ color: '#f59e0b' }}>
+              {fmtBRL(perTaxa)}
+            </div>
+            <div className="dash-stat__h">crédito/débito no período</div>
+          </div>
+          <div className="card" style={{ padding: 14 }}>
+            <div className="cli-stat__k">
+              <Banknote size={14} /> Líquido do período
+            </div>
+            <div className="dash-stat__v" style={{ color: '#22c55e' }}>
+              {fmtBRL(perLiquido)}
+            </div>
+            <div className="dash-stat__h">entradas − saídas − taxa</div>
+          </div>
+        </div>
+        <div className="caixa-metodos">
+          {perVisiveis.map((id) => {
+            const Ico = ICO_METODO[id] ?? Banknote;
+            const qtd =
+              (id === 'pix'
+                ? perAg.filter((a) => a.pagamento === 'pix').length + perAss.length
+                : perAg.filter((a) => a.pagamento === id).length) +
+              perVd.filter((v) => v.metodo === id).length;
+            return (
+              <div className="card caixa-metodo" key={id}>
+                <div className="cli-stat__k">
+                  <Ico size={14} /> {nomeDe(id)}
+                </div>
+                <div className="dash-stat__v" style={{ fontSize: 22 }}>
+                  {fmtBRL(perPorMetodo[id] ?? 0)}
+                </div>
+                <div className="dash-stat__h">{qtd} lançamento(s)</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       {/* ============ HISTÓRICO DE FECHAMENTOS ============ */}
       <div

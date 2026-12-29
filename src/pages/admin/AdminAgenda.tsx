@@ -23,6 +23,7 @@ import {
   metaStatus,
   statusCliente,
   taxaCartao,
+  formaCartao,
   totalComTaxa,
   creditarFaltou,
   STATUS_AGENDAMENTO,
@@ -236,6 +237,8 @@ type Payload = {
   fim: string;
   pagamento: Agendamento['pagamento'];
   status: StatusAgendamento;
+  /** banda escolhida no cartão (undefined limpa — cai na taxa padrão) */
+  bandeira?: string;
 };
 
 function FormAgendamento({
@@ -363,17 +366,21 @@ function FormAgendamento({
     const fim = new Date(ini.getTime() + dur * 60000);
     setErro('');
     // mesmo cálculo do cliente: no cartão a taxa da maquininha vai embutida
-    const t = taxaCartao(config, pag, servico.preco);
+    // (a bandeira escolhida na criação mantém a própria taxa na edição)
+    const forma = formas.find((f) => f.id === pag);
+    const banda = forma && formaCartao(forma) ? inicial?.bandeira : undefined;
+    const t = taxaCartao(config, pag, servico.preco, banda);
     onSalvar({
       nome: nome.trim(),
       whatsapp: whats.trim(),
       servicoId: servico.id,
       servicoNome: servico.nome,
-      preco: totalComTaxa(config, pag, servico.preco),
+      preco: totalComTaxa(config, pag, servico.preco, banda),
       taxaPaga: t > 0 ? t : undefined,
       inicio: ini.toISOString(),
       fim: fim.toISOString(),
       pagamento: pag as Agendamento['pagamento'],
+      bandeira: banda,
       status,
     });
   };

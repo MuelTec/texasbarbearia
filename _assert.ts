@@ -3,6 +3,7 @@
 import {
   taxaCartao,
   totalComTaxa,
+  formaCartao,
   saldoCredito,
   creditarFaltou,
   type Agendamento,
@@ -91,6 +92,30 @@ const usando = ag({ id: 'c1', pagamento: 'credito_cliente', status: 'confirmado'
 eq('saldo depois de usar = 0', saldoCredito({ agendamentos: [usando], creditos: gerado }, tel), 0);
 const desfaz = creditarFaltou({ creditos: gerado }, ag({ id: 'px', status: 'faltou' }), ag({ id: 'px', status: 'pendente' }));
 eq('desfazer faltou devolve o saldo', saldoCredito({ agendamentos: [usando], creditos: desfaz }, tel), -55);
+
+// ---- taxa por bandeira (cada bandeira sua taxa) ----
+const cfgBanda = {
+  taxaCredito: { tipo: 'percent', valor: 5 },
+  taxaDebito: { tipo: 'percent', valor: 3 },
+  bandeiras: [
+    { id: 'visa', nome: 'Visa', taxa: { tipo: 'percent', valor: 4 } },
+    { id: 'elo', nome: 'Elo', taxa: { tipo: 'fixo', valor: 2 } },
+    { id: 'sem', nome: 'Sem taxa' },
+  ],
+} as unknown as Config;
+eq('bandeira percentual substitui a padrão', taxaCartao(cfgBanda, 'credito', 100, 'visa'), 4);
+eq('bandeira com taxa fixa', totalComTaxa(cfgBanda, 'debito', 100, 'elo'), 102);
+eq('bandeira sem taxa cai na padrão', taxaCartao(cfgBanda, 'credito', 100, 'sem'), 5);
+eq('bandeira desconhecida cai na padrão', taxaCartao(cfgBanda, 'debito', 100, 'xxx'), 3);
+eq('sem bandeira mantém a taxa padrão', taxaCartao(cfgBanda, 'credito', 100), 5);
+eq('forma fora do cartão não tem taxa', taxaCartao(cfgBanda, 'pix', 100), 0);
+
+// ---- reconhece qualquer forma de cartão (ids extras do painel) ----
+eq('id canônico crédito é cartão', formaCartao({ id: 'credito', nome: 'x' }), true);
+eq('forma extra Cartão de Credito é cartão', formaCartao({ id: 'w0n6z2mw', nome: 'Cartão de Credito' }), true);
+eq('legado cartao é cartão', formaCartao({ id: 'cartao', nome: 'Cartão (crédito ou débito)' }), true);
+eq('pix não é cartão', formaCartao({ id: 'pix', nome: 'Pix' }), false);
+eq('vale não é cartão', formaCartao({ id: 'vale', nome: 'Vale / crédito do cliente' }), false);
 
 console.log(`\n${ok} ok, ${falhas} falha(s)`);
 if (falhas > 0) process.exit(1);

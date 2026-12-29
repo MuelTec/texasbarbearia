@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ShieldCheck, Trash2, UserPlus, Clock, CalendarOff, X, CreditCard } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ShieldCheck, Trash2, UserPlus, Clock, CalendarOff, X, CreditCard, Plus, Camera } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import { useStore, DIAS, type DiaHorario, type Taxa } from '../../lib/store';
+import { useStore, DIAS, uid, type DiaHorario, type Taxa } from '../../lib/store';
 import { DEFAULT_HORARIOS } from '../../lib/slots';
+import { miniFoto } from '../../lib/foto';
 
 /** 'YYYY-MM-DD' → 'dd/mm/aaaa' */
 const dataCurtaCfg = (iso: string) => {
@@ -88,6 +89,23 @@ export default function AdminConfig() {
   };
   const abrirData = (d: string) =>
     set({ datasFechadas: datasFechadas.filter((x) => x !== d) });
+
+  /* ---------- bandeiras do cartão (taxa própria por bandeira) ---------- */
+  const bandeiras = cfg.bandeiras ?? [];
+  const setBandeiras = (bs: typeof bandeiras) => set({ bandeiras: bs });
+
+  /* ---------- fotos da vitrine (tela inicial) — máx. 8 ---------- */
+  const fotos = cfg.vitrineFotos ?? [];
+  const fotoRef = useRef<HTMLInputElement>(null);
+  const addFoto = async (file: File) => {
+    if (fotos.length >= 8) return alert('Máximo de 8 fotos na vitrine.');
+    try {
+      const url = await miniFoto(file, 400);
+      set({ vitrineFotos: [...fotos, url] });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Não foi possível ler a imagem.');
+    }
+  };
 
   const atualizarDia = (cod: string, patch: Partial<DiaHorario>) => {
     const atual = cfg.horarios?.[cod] ?? DEFAULT_HORARIOS[cod];
@@ -260,6 +278,164 @@ export default function AdminConfig() {
             </div>
           </div>
         ))}
+        <p className="muted" style={{ fontSize: 15, margin: '4px 0 10px' }}>
+          Bandeiras: o cliente escolhe no agendamento — a taxa da bandeira
+          substitui a taxa padrão acima.
+        </p>
+        {bandeiras.map((b, i) => (
+          <div
+            key={b.id}
+            style={{
+              display: 'flex',
+              gap: 8,
+              alignItems: 'flex-end',
+              flexWrap: 'wrap',
+              marginBottom: 10,
+            }}
+          >
+            <div className="field" style={{ marginBottom: 0, flex: '1 1 130px', minWidth: 0 }}>
+              <label style={{ fontSize: 14 }}>Bandeira</label>
+              <input
+                value={b.nome}
+                placeholder="Visa"
+                onChange={(e) =>
+                  setBandeiras(
+                    bandeiras.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x))
+                  )
+                }
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0, flex: '0 0 110px' }}>
+              <label style={{ fontSize: 14 }}>Taxa</label>
+              <select
+                value={b.taxa?.tipo ?? 'percent'}
+                onChange={(e) =>
+                  setBandeiras(
+                    bandeiras.map((x, j) =>
+                      j === i
+                        ? { ...x, taxa: { tipo: e.target.value as Taxa['tipo'], valor: x.taxa?.valor ?? 0 } }
+                        : x
+                    )
+                  )
+                }
+              >
+                <option value="percent">Percentual (%)</option>
+                <option value="fixo">Valor fixo (R$)</option>
+              </select>
+            </div>
+            <div className="field" style={{ marginBottom: 0, flex: '0 0 110px' }}>
+              <label style={{ fontSize: 14 }}>
+                {b.taxa?.tipo === 'fixo' ? 'R$ por venda' : '% por venda'}
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={0.01}
+                inputMode="decimal"
+                placeholder="0"
+                value={b.taxa?.valor ?? 0}
+                onChange={(e) =>
+                  setBandeiras(
+                    bandeiras.map((x, j) =>
+                      j === i
+                        ? {
+                            ...x,
+                            taxa: {
+                              tipo: x.taxa?.tipo ?? 'percent',
+                              valor: Number(e.target.value) || 0,
+                            },
+                          }
+                        : x
+                    )
+                  )
+                }
+              />
+            </div>
+            <button
+              className="cli-remove"
+              onClick={() => setBandeiras(bandeiras.filter((_, j) => j !== i))}
+              title="Remover bandeira"
+              aria-label="Remover bandeira"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+        <button
+          className="btn btn--ghost btn--sm"
+          onClick={() =>
+            setBandeiras([
+              ...bandeiras,
+              { id: uid(), nome: '', taxa: { tipo: 'percent', valor: 0 } },
+            ])
+          }
+        >
+          <Plus size={14} /> Adicionar bandeira
+        </button>
+      </div>
+
+      <h2 className="section-title">
+        <Camera size={15} /> Fotos da vitrine (tela inicial)
+      </h2>
+      <div className="card">
+        <p className="muted" style={{ fontSize: 15, margin: '0 0 10px' }}>
+          Até 8 fotos — aparecem em 4 colunas na tela inicial (2 por linha no
+          celular).
+        </p>
+        <input
+          ref={fotoRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void addFoto(f);
+            e.target.value = '';
+          }}
+        />
+        <button
+          className="btn btn--ghost btn--sm"
+          onClick={() => fotoRef.current?.click()}
+          disabled={fotos.length >= 8}
+        >
+          <Camera size={14} /> {fotos.length >= 8 ? 'Máximo de 8 fotos' : 'Adicionar foto'}
+        </button>
+        {fotos.length > 0 && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gap: 8,
+              marginTop: 12,
+            }}
+          >
+            {fotos.map((src, i) => (
+              <div key={i} style={{ position: 'relative' }}>
+                <img
+                  src={src}
+                  alt={`Foto ${i + 1}`}
+                  style={{
+                    width: '100%',
+                    aspectRatio: '1',
+                    objectFit: 'cover',
+                    borderRadius: 10,
+                  }}
+                />
+                <button
+                  className="cli-remove"
+                  style={{ position: 'absolute', top: 4, right: 4 }}
+                  onClick={() =>
+                    set({ vitrineFotos: fotos.filter((_, j) => j !== i) })
+                  }
+                  title="Remover foto"
+                  aria-label={`Remover foto ${i + 1}`}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <h2 className="section-title">

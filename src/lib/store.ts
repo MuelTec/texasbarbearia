@@ -65,6 +65,18 @@ export interface Config {
   /** Taxa da maquininha — cartão (crédito/débito) fechado na máquina */
   taxaCredito?: Taxa;
   taxaDebito?: Taxa;
+  /** Bandeiras do cartão: o cliente escolhe no agendamento e a taxa da
+   *  bandeira substitui a padrão (crédito/débito) */
+  bandeiras?: Bandeira[];
+  /** Fotos da vitrine (tela inicial) — máx. 8, geridas no painel */
+  vitrineFotos?: string[];
+}
+
+/** Bandeira de cartão com a própria taxa da maquininha */
+export interface Bandeira {
+  id: string;
+  nome: string; // ex.: 'Visa', 'Mastercard'
+  taxa?: Taxa;
 }
 
 /** Chave Pix estática do salão (BR Code sai com o valor já preenchido) */
@@ -167,6 +179,8 @@ export interface Agendamento {
     | 'credito_cliente';
   status: StatusAgendamento;
   criadoEm: string;
+  /** id da bandeira escolhida no cartão (quando a taxa veio da bandeira) */
+  bandeira?: string;
 }
 
 /**
@@ -400,19 +414,31 @@ export const ENTRA_NO_CAIXA = (m: string) => m !== 'fiado';
 /**
  * Taxa da maquininha cobrada num lançamento no cartão.
  * Crédito e débito têm taxas independentes (Config); 0 = sem taxa configurada.
+ * Com `bandeiraId`, a taxa da bandeira escolhida substitui a padrão —
+ * vale pra qualquer forma de cartão (inclusive as extras do painel).
  * Fixo é por lançamento; o teto evita a taxa estornar o próprio valor.
  */
-export const taxaCartao = (cfg: Config, metodo: string, valor: number): number => {
+export const taxaCartao = (
+  cfg: Config,
+  metodo: string,
+  valor: number,
+  bandeiraId?: string
+): number => {
   const t =
-    metodo === 'credito' ? cfg.taxaCredito : metodo === 'debito' ? cfg.taxaDebito : undefined;
+    (bandeiraId ? cfg.bandeiras?.find((b) => b.id === bandeiraId)?.taxa : undefined) ??
+    (metodo === 'credito' ? cfg.taxaCredito : metodo === 'debito' ? cfg.taxaDebito : undefined);
   if (!t || !(t.valor > 0)) return 0;
   const v = t.tipo === 'percent' ? (valor * t.valor) / 100 : t.valor;
   return Math.min(v, valor);
 };
 
+/** É forma de cartão? (ids canônicos + formas extras criadas no painel) */
+export const formaCartao = (f: { id: string; nome: string }): boolean =>
+  ['credito', 'debito', 'cartao'].includes(f.id) || /cart[aã]o/i.test(f.nome);
+
 /** Total que o cliente paga no cartão: base + taxa somada (centavos certos) */
-export const totalComTaxa = (cfg: Config, metodo: string, base: number): number =>
-  Math.round((base + taxaCartao(cfg, metodo, base)) * 100) / 100;
+export const totalComTaxa = (cfg: Config, metodo: string, base: number, bandeiraId?: string): number =>
+  Math.round((base + taxaCartao(cfg, metodo, base, bandeiraId)) * 100) / 100;
 
 /** telefone comparável: só dígitos e sem o 55 do país na frente */
 export const telNormal = (s: string) => {
