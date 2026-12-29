@@ -3,7 +3,7 @@
    github.io/texasbarbearia/ quanto na raiz de texasbarbearia.com.
    shortcut: assets SEM hash (boot.js, sw.js) ficam presos no cache-first;
    a cada alteração neles, bump o CACHE acima pra revalidar. */
-const CACHE = 'texas-v4';
+const CACHE = 'texas-v5';
 const BASE = new URL('./', self.location).href; // ex.: .../texasbarbearia/
 const SHELL = [
   './',

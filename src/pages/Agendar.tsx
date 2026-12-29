@@ -16,6 +16,8 @@ import {
   qtdFaltas,
   taxaCartao,
   formaCartao,
+  tipoCartao,
+  bandeirasDoTipo,
   saldoCredito,
   mascaraTel,
   telValido,
@@ -275,11 +277,21 @@ export default function Agendar() {
   const exigeAdiantado = limiteFaltas > 0 && faltas >= limiteFaltas;
   const pagEfetivo: Pagamento | null = exigeAdiantado ? 'pix' : pagamento;
 
-  // Cartão (maquininha): taxa SOMADA — o cliente vê o total já com a taxa
+  // Cartão (maquininha): cada bandeira tem tipo (crédito/débito) e a forma
+  // escolhida filtra as compatíveis; a taxa (juros) da bandeira SOMA no total
   const bandeiras = (config.bandeiras ?? []).filter((b) => b.nome.trim());
   const formaSel = formasPagamento.find((f) => f.id === pagEfetivo) ?? null;
   const ehCartao = !!formaSel && formaCartao(formaSel);
-  const taxaSel = pagEfetivo ? taxaCartao(config, pagEfetivo, base, ehCartao ? bandeira ?? undefined : undefined) : 0;
+  const tipoSel = ehCartao && formaSel ? tipoCartao(formaSel) : null;
+  const visSel = bandeirasDoTipo(bandeiras, tipoSel);
+  const bandeiraEff = visSel.find((b) => b.id === bandeira)?.id ?? visSel[0]?.id;
+  const taxaDaForma = (f: { id: string; nome: string }) => {
+    const tipo = formaCartao(f) ? tipoCartao(f) : null;
+    const vis = bandeirasDoTipo(bandeiras, tipo);
+    const bId = vis.find((b) => b.id === bandeira)?.id ?? vis[0]?.id;
+    return taxaCartao(config, tipo ?? f.id, base, formaCartao(f) ? bId : undefined);
+  };
+  const taxaSel = formaSel ? taxaDaForma(formaSel) : 0;
   const total = Math.round((base + taxaSel) * 100) / 100;
 
   // saldo de crédito do cliente (só quem tem saldo ≥ total vê a opção)
@@ -343,7 +355,7 @@ export default function Agendar() {
       email: email.trim() || undefined,
       aniversario: aniv || undefined,
       pagamento: pagEfetivo,
-      bandeira: ehCartao && bandeira ? bandeira : undefined,
+      bandeira: ehCartao && bandeiraEff ? bandeiraEff : undefined,
       status: 'pendente',
       criadoEm: new Date().toISOString(),
     };
@@ -799,8 +811,8 @@ export default function Agendar() {
                         : pagEfetivo === 'debito'
                         ? 'de débito'
                         : formaSel?.nome ?? 'do cartão'}
-                      {bandeira && bandeiras.some((b) => b.id === bandeira)
-                        ? ` · ${bandeiras.find((b) => b.id === bandeira)!.nome}`
+                      {bandeiraEff && bandeiras.some((b) => b.id === bandeiraEff)
+                        ? ` · ${bandeiras.find((b) => b.id === bandeiraEff)!.nome}`
                         : ''}
                     </span>
                     <span className="info-row__v" style={{ color: '#f59e0b' }}>
@@ -834,22 +846,12 @@ export default function Agendar() {
               )
               .map((f) => {
                 const Ico = ICO_PAG[f.id] ?? CreditCard;
-                const taxaOp = taxaCartao(
-                  config,
-                  f.id,
-                  base,
-                  formaCartao(f) ? bandeira ?? bandeiras[0]?.id : undefined
-                );
+                const taxaOp = taxaDaForma(f);
                 return (
                   <button
                     key={f.id}
                     className="card"
-                    onClick={() => {
-                      setPagamento(f.id as Pagamento);
-                      // primeira bandeira vira a padrão ao escolher o cartão
-                      if (formaCartao(f) && bandeiras.length && !bandeira)
-                        setBandeira(bandeiras[0].id);
-                    }}
+                    onClick={() => setPagamento(f.id as Pagamento)}
                     style={{
                       display: 'flex',
                       width: '100%',
@@ -887,24 +889,27 @@ export default function Agendar() {
                 );
               })}
 
-            {ehCartao && bandeiras.length > 0 && (
+            {ehCartao && visSel.length > 0 && (
               <div style={{ marginBottom: 10 }}>
                 <p className="muted" style={{ fontSize: 16, margin: '4px 0 8px' }}>
                   Qual bandeira?
                 </p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {bandeiras.map((b) => (
+                  {visSel.map((b) => (
                     <button
                       key={b.id}
                       className="btn btn--sm"
                       onClick={() => setBandeira(b.id)}
                       style={
-                        bandeira === b.id
+                        bandeiraEff === b.id
                           ? undefined
                           : { background: 'var(--surface)', color: 'var(--ink)', border: '1px solid var(--border)' }
                       }
                     >
                       {b.nome}
+                      {b.tipo
+                        ? ` · ${b.tipo === 'credito' ? 'crédito' : 'débito'}`
+                        : ''}
                     </button>
                   ))}
                 </div>

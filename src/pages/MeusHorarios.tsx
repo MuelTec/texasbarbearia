@@ -244,7 +244,7 @@ export default function MeusHorarios() {
               className="btn mb"
               disabled={demo}
               onClick={signInGoogle}
-              style={{ background: '#fff' }}
+              style={{ background: '#fff', color: '#0a0a0a' }}
             >
               G · Entrar com Google
             </button>
@@ -274,7 +274,7 @@ export default function MeusHorarios() {
               className="btn btn--sm"
               disabled={demo}
               onClick={signInGoogle}
-              style={{ background: '#fff' }}
+              style={{ background: '#fff', color: '#0a0a0a' }}
             >
               G · Entrar com Google
             </button>

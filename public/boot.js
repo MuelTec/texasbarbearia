@@ -3,12 +3,10 @@
 (function () {
   var loc = window.location;
 
-  // 0. Tema (claro/escuro) antes do primeiro paint — sem valor salvo = escuro
+  // 0. Tema (claro/escuro) antes do primeiro paint — sem valor salvo = claro
   try {
     var tema = localStorage.getItem('tema');
-    if (tema === 'claro' || tema === 'escuro') {
-      document.documentElement.dataset.tema = tema;
-    }
+    document.documentElement.dataset.tema = tema === 'escuro' ? 'escuro' : 'claro';
   } catch (e) {}
 
   // 1. Força HTTPS (GitHub Pages já redireciona na maior parte das vezes;

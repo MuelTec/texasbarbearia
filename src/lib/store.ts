@@ -76,6 +76,8 @@ export interface Config {
 export interface Bandeira {
   id: string;
   nome: string; // ex.: 'Visa', 'Mastercard'
+  /** crédito ou débito — filtra as bandeiras pela forma de pagamento escolhida */
+  tipo?: 'credito' | 'debito';
   taxa?: Taxa;
 }
 
@@ -435,6 +437,21 @@ export const taxaCartao = (
 /** É forma de cartão? (ids canônicos + formas extras criadas no painel) */
 export const formaCartao = (f: { id: string; nome: string }): boolean =>
   ['credito', 'debito', 'cartao'].includes(f.id) || /cart[aã]o/i.test(f.nome);
+
+/** Tipo (crédito/débito) de uma forma de cartão — null quando genérica */
+export const tipoCartao = (f: { id: string; nome: string }): 'credito' | 'debito' | null => {
+  if (f.id === 'credito') return 'credito';
+  if (f.id === 'debito') return 'debito';
+  const cred = /cr[eé]dito/i.test(f.nome);
+  const deb = /d[eé]bito/i.test(f.nome);
+  return cred && !deb ? 'credito' : deb && !cred ? 'debito' : null;
+};
+
+/** Bandeiras compatíveis com o tipo da forma escolhida (sem tipo = todas) */
+export const bandeirasDoTipo = (
+  bs: Bandeira[],
+  tipo: 'credito' | 'debito' | null
+): Bandeira[] => (tipo ? bs.filter((b) => !b.tipo || b.tipo === tipo) : bs);
 
 /** Total que o cliente paga no cartão: base + taxa somada (centavos certos) */
 export const totalComTaxa = (cfg: Config, metodo: string, base: number, bandeiraId?: string): number =>

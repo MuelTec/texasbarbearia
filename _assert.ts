@@ -4,11 +4,14 @@ import {
   taxaCartao,
   totalComTaxa,
   formaCartao,
+  tipoCartao,
+  bandeirasDoTipo,
   saldoCredito,
   creditarFaltou,
   mascaraTel,
   telValido,
   type Agendamento,
+  type Bandeira,
   type Config,
 } from './src/lib/store';
 
@@ -118,6 +121,33 @@ eq('forma extra Cartão de Credito é cartão', formaCartao({ id: 'w0n6z2mw', no
 eq('legado cartao é cartão', formaCartao({ id: 'cartao', nome: 'Cartão (crédito ou débito)' }), true);
 eq('pix não é cartão', formaCartao({ id: 'pix', nome: 'Pix' }), false);
 eq('vale não é cartão', formaCartao({ id: 'vale', nome: 'Vale / crédito do cliente' }), false);
+
+// ---- bandeira: tipo (crédito/débito) filtra pela forma escolhida ----
+eq('id canônico crédito', tipoCartao({ id: 'credito', nome: 'x' }), 'credito');
+eq('forma extra Cartão de Credito é crédito', tipoCartao({ id: 'w0n6z2mw', nome: 'Cartão de Credito' }), 'credito');
+eq('forma Débito é débito', tipoCartao({ id: 'abc', nome: 'Débito' }), 'debito');
+eq('genérico crédito ou débito não tem tipo', tipoCartao({ id: 'cartao', nome: 'Cartão (crédito ou débito)' }), null);
+eq('pix não tem tipo de cartão', tipoCartao({ id: 'pix', nome: 'Pix' }), null);
+const tipoBandeiras = [
+  { id: 'visa', nome: 'Visa', tipo: 'credito' },
+  { id: 'elo', nome: 'Elo', tipo: 'debito' },
+  { id: 'hiper', nome: 'Hipercard' },
+] as Bandeira[];
+eq(
+  'crédito vê só crédito + sem tipo',
+  bandeirasDoTipo(tipoBandeiras, 'credito').map((b) => b.id),
+  ['visa', 'hiper']
+);
+eq(
+  'débito vê só débito + sem tipo',
+  bandeirasDoTipo(tipoBandeiras, 'debito').map((b) => b.id),
+  ['elo', 'hiper']
+);
+eq(
+  'forma genérica vê todas',
+  bandeirasDoTipo(tipoBandeiras, null).map((b) => b.id),
+  ['visa', 'elo', 'hiper']
+);
 
 // ---- telefone: máscara e validação ----
 eq('máscara parcial (DDD)', mascaraTel('11'), '(11');

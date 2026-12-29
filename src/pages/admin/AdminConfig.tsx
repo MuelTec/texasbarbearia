@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, Trash2, UserPlus, Clock, CalendarOff, X, CreditCard, Plus, Camera } from 'lucide-react';
 import { AdminShell } from './AdminShell';
-import { useStore, DIAS, uid, type DiaHorario, type Taxa } from '../../lib/store';
+import { useStore, DIAS, uid, type Bandeira, type DiaHorario, type Taxa } from '../../lib/store';
 import { DEFAULT_HORARIOS } from '../../lib/slots';
 import { miniFoto } from '../../lib/foto';
 
@@ -279,8 +279,9 @@ export default function AdminConfig() {
           </div>
         ))}
         <p className="muted" style={{ fontSize: 15, margin: '4px 0 10px' }}>
-          Bandeiras: o cliente escolhe no agendamento — a taxa da bandeira
-          substitui a taxa padrão acima.
+          Bandeiras: o cliente escolhe no agendamento — cada uma tem tipo
+          (crédito/débito), filtra pela forma escolhida e a taxa (juros) soma
+          no total que ele vê.
         </p>
         {bandeiras.map((b, i) => (
           <div
@@ -304,6 +305,22 @@ export default function AdminConfig() {
                   )
                 }
               />
+            </div>
+            <div className="field" style={{ marginBottom: 0, flex: '0 0 110px' }}>
+              <label style={{ fontSize: 14 }}>Tipo</label>
+              <select
+                value={b.tipo ?? 'credito'}
+                onChange={(e) =>
+                  setBandeiras(
+                    bandeiras.map((x, j) =>
+                      j === i ? { ...x, tipo: e.target.value as Bandeira['tipo'] } : x
+                    )
+                  )
+                }
+              >
+                <option value="credito">Crédito</option>
+                <option value="debito">Débito</option>
+              </select>
             </div>
             <div className="field" style={{ marginBottom: 0, flex: '0 0 110px' }}>
               <label style={{ fontSize: 14 }}>Taxa</label>
@@ -366,7 +383,7 @@ export default function AdminConfig() {
           onClick={() =>
             setBandeiras([
               ...bandeiras,
-              { id: uid(), nome: '', taxa: { tipo: 'percent', valor: 0 } },
+              { id: uid(), nome: '', tipo: 'credito', taxa: { tipo: 'percent', valor: 0 } },
             ])
           }
         >

@@ -24,7 +24,9 @@ import {
   statusCliente,
   taxaCartao,
   formaCartao,
+  tipoCartao,
   totalComTaxa,
+  saldoCredito,
   mascaraTel,
   telValido,
   creditarFaltou,
@@ -33,6 +35,7 @@ import {
   type Agendamento,
   type Assinatura,
   type Config,
+  type CreditoMov,
   type FormaPagamento,
   type Servico,
   type StatusAgendamento,
@@ -248,6 +251,7 @@ function FormAgendamento({
   ags,
   formas,
   assinaturas,
+  creditos,
   config,
   inicial,
   onSalvar,
@@ -257,6 +261,7 @@ function FormAgendamento({
   ags: Agendamento[];
   formas: FormaPagamento[];
   assinaturas: Assinatura[];
+  creditos: CreditoMov[];
   config: Config;
   inicial?: Agendamento;
   onSalvar: (p: Payload) => void;
@@ -326,11 +331,14 @@ function FormAgendamento({
     // "Pacote" (pagar com plano) só pra cliente com plano ativo
     const temPlano =
       statusCliente({ whatsapp: whats, nome }, assinaturas) === 'plano';
+    // "Crédito Cliente" só pra quem tem saldo que cobre o serviço
+    const saldoCred = saldoCredito({ agendamentos: ags, creditos }, whats);
     const base = formas
       .filter(
         (f) =>
           f.ativo &&
-          (f.id !== 'pacote' || temPlano)
+          (f.id !== 'pacote' || temPlano) &&
+          (f.id !== 'credito_cliente' || saldoCred >= (servico?.preco ?? 0))
       )
       .map((f) => ({ id: f.id, nome: f.nome }));
     if (inicial && !base.some((b) => b.id === inicial.pagamento))
@@ -343,7 +351,7 @@ function FormAgendamento({
       });
     if (!base.length) base.push({ id: 'pix', nome: 'Pix' });
     return base;
-  }, [formas, inicial, whats, nome, assinaturas]);
+  }, [formas, inicial, whats, nome, assinaturas, ags, creditos, servico]);
 
   /* status do cliente (derivado) — aparece enquanto se preenche */
   const temDado =
@@ -352,9 +360,12 @@ function FormAgendamento({
     statusCliente({ whatsapp: whats, nome }, assinaturas)
   ];
 
-  // "Pacote" marcado e a opção sumiu (plano sem vigência) → volta pra Pix
+  // "Pacote"/"Crédito Cliente" marcado e a opção sumiu (sem plano/saldo) → volta pra Pix
   useEffect(() => {
-    if (pag === 'pacote' && !opcoesPag.some((o) => o.id === 'pacote'))
+    if (
+      (pag === 'pacote' || pag === 'credito_cliente') &&
+      !opcoesPag.some((o) => o.id === pag)
+    )
       setPag('pix');
   }, [pag, opcoesPag]);
 
@@ -371,13 +382,15 @@ function FormAgendamento({
     // (a bandeira escolhida na criação mantém a própria taxa na edição)
     const forma = formas.find((f) => f.id === pag);
     const banda = forma && formaCartao(forma) ? inicial?.bandeira : undefined;
-    const t = taxaCartao(config, pag, servico.preco, banda);
+    // tipo da forma (crédito/débito) define a taxa padrão — igual ao site
+    const tipoF = forma && formaCartao(forma) ? tipoCartao(forma) ?? pag : pag;
+    const t = taxaCartao(config, tipoF, servico.preco, banda);
     onSalvar({
       nome: nome.trim(),
       whatsapp: whats.trim(),
       servicoId: servico.id,
       servicoNome: servico.nome,
-      preco: totalComTaxa(config, pag, servico.preco, banda),
+      preco: totalComTaxa(config, tipoF, servico.preco, banda),
       taxaPaga: t > 0 ? t : undefined,
       inicio: ini.toISOString(),
       fim: fim.toISOString(),
@@ -516,7 +529,7 @@ function FormAgendamento({
    Página
    ============================================================ */
 export default function AdminAgenda() {
-  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos, espera, config }, update] =
+  const [{ agendamentos, servicos, assinaturas, formasPagamento, produtos, espera, config, creditos }, update] =
     useStore();
 
   const agora = useMemo(() => new Date(), []);
@@ -1110,6 +1123,7 @@ export default function AdminAgenda() {
             ags={agendamentos}
             formas={formasPagamento}
             assinaturas={assinaturas}
+            creditos={creditos ?? []}
             config={config}
             inicial={form.inicial}
             onSalvar={salvarForm}

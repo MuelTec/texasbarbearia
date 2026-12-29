@@ -73,7 +73,7 @@ const COLECOES: Alvo[] = [
   { campo: 'formasPagamento', nome: 'formasPagamento', adminOnly: false, seed: true },
   // slots é derivado de agendamentos (mesmos docs, visão resumida) — não tem seed próprio
   { campo: 'slots', nome: 'slots', adminOnly: false, seed: false },
-  { campo: 'agendamentos', nome: 'agendamentos', adminOnly: true, seed: true },
+  { campo: 'agendamentos', nome: 'agendamentos', adminOnly: true, seed: false },
   { campo: 'assinaturas', nome: 'assinaturas', adminOnly: true, seed: true },
   { campo: 'clientes', nome: 'clientes', adminOnly: true, seed: true },
   { campo: 'produtos', nome: 'produtos', adminOnly: true, seed: true },
@@ -485,14 +485,18 @@ function assinarColecao(alvo: Alvo): () => void {
       visto.add(alvo.nome);
 
       if (snap.empty) {
-        // remoto vazio: mantém os dados locais na tela e tenta subir
-        // (o admin popula; o visitante nunca semeia)
         remotoVazio.add(alvo.nome);
-        if (isAdmin && alvo.seed) empurrarLocais(alvo);
-        return;
+        if (alvo.seed) {
+          // catálogo/default: mantém o local e tenta subir (o admin popula)
+          if (isAdmin) empurrarLocais(alvo);
+          return;
+        }
+        // apagado no outro aparelho → o remoto vence: zera o cache local
+        // (sem isso o localStorage velho ressuscitava o que foi apagado)
+      } else {
+        remotoVazio.delete(alvo.nome);
+        if (primeiraVez && isAdmin && alvo.seed) empurrarLocais(alvo);
       }
-      remotoVazio.delete(alvo.nome);
-      if (primeiraVez && isAdmin && alvo.seed) empurrarLocais(alvo);
       aplicarRemoto(alvo, snap, primeiraVez);
     },
     (err) => console.warn(`[sync] listener "${alvo.nome}":`, err.message)
