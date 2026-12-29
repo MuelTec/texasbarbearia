@@ -263,6 +263,24 @@ export default function MeusHorarios() {
           </>
         )}
 
+        {/* aparelho tem agendamentos mas sem conta → lista + botão de login */}
+        {!user && (futuros.length > 0 || historico.length > 0) && (
+          <div className="card center mb">
+            <p className="muted" style={{ fontSize: 15, margin: '0 0 8px' }}>
+              Entre com Google para ver também os horários feitos em outros
+              aparelhos.
+            </p>
+            <button
+              className="btn btn--sm"
+              disabled={demo}
+              onClick={signInGoogle}
+              style={{ background: '#fff' }}
+            >
+              G · Entrar com Google
+            </button>
+          </div>
+        )}
+
         {(user || futuros.length > 0 || historico.length > 0) && (
           <>
             <h2 style={{ fontSize: 19, margin: '20px 0 8px' }}>
