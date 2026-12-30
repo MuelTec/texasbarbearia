@@ -29,7 +29,7 @@ export default function Vitrine() {
         </Link>
       )}
       <AppBar />
-      <main className="container">
+      <main className="container vitrine-main">
         <section className="hero">
           <img className="hero__logo" src={asset('logo.jpg')} alt="Logo Texas Barbearia" />
           <h1>Texas</h1>

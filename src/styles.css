@@ -221,6 +221,12 @@ button { font-family: inherit; }
 @media (max-width: 480px) {
   .fotos { grid-template-columns: repeat(2, 1fr); }
 }
+/* notebook/tela maior: a vitrine ocupa mais largura e divide em 8 colunas
+   (telas menores ficam exatamente como estão) */
+@media (min-width: 1024px) {
+  .vitrine-main { max-width: 1180px; }
+  .fotos { grid-template-columns: repeat(8, 1fr); }
+}
 
 /* ---------- Info rows ---------- */
 .info-row {
