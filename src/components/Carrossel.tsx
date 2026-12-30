@@ -63,7 +63,7 @@ export function Carrossel({ onPick }: { onPick?: (servicoId: string) => void }) 
           >
             <img className="carrossel__img" src={s.foto} alt={s.nome} loading="lazy" />
             <span className="carrossel__nome">{s.nome}</span>
-            <span className="carrossel__preco" style={promo ? { color: '#22c55e' } : undefined}>
+            <span className="carrossel__preco" style={promo ? { color: '#f59e0b' } : undefined}>
               {fmtBRL(hoje)}
             </span>
           </button>

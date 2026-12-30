@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { asset } from '../lib/asset';
 import { MapPin, CalendarDays, Star, Phone, MessageCircle } from 'lucide-react';
 import { AppBar } from '../components/AppBar';
@@ -10,6 +10,7 @@ import { zapLink } from '../lib/notify';
 
 export default function Vitrine() {
   const [data] = useStore();
+  const navigate = useNavigate();
   const { role, demo } = useAuth();
   const cfg = data.config ?? {};
   const horarios = { ...DEFAULT_HORARIOS, ...(cfg.horarios ?? {}) };
@@ -77,7 +78,8 @@ export default function Vitrine() {
         )}
 
         <h2 className="section-title">Cortes em destaque</h2>
-        <Carrossel />
+        {/* toque já vai pro agendamento com o serviço escolhido */}
+        <Carrossel onPick={(id) => navigate(`/agendar?servico=${id}`)} />
 
         <h2 className="section-title">Horário de funcionamento</h2>
         <div className="card" style={{ paddingBlock: 6 }}>

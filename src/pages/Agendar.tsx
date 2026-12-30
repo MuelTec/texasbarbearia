@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheckBig, Tag, Zap, CreditCard, Wallet, Banknote, Ticket, Check, CalendarDays, FileText, HandCoins, Package, PiggyBank, type LucideIcon } from 'lucide-react';
 import { AppBar } from '../components/AppBar';
 import { Carrossel } from '../components/Carrossel';
@@ -130,8 +130,10 @@ export default function Agendar() {
   const [{ servicos, agendamentos, config, formasPagamento, creditos, slots: ocupRemote }, update] =
     useStore();
 
+  // deep-link da vitrine: /agendar?servico=<id> chega com o serviço escolhido
+  const [deepLink] = useState(() => new URLSearchParams(window.location.search).get('servico'));
   const [passo, setPasso] = useState(0);
-  const [servicoId, setServicoId] = useState<string | null>(null);
+  const [servicoId, setServicoId] = useState<string | null>(deepLink);
   const [dataSel, setDataSel] = useState<Date | null>(null);
   const [horaSel, setHoraSel] = useState<number | null>(null);
   const [mes, setMes] = useState(() => {
@@ -180,6 +182,17 @@ export default function Agendar() {
   const ativos = useMemo(() => servicos.filter((s) => s.ativo), [servicos]);
   const servico = ativos.find((s) => s.id === servicoId) ?? null;
   const dur = servico?.duracaoMin ?? 30;
+
+  // deep-link: com o serviço válido, pula direto pro passo do horário
+  // (uma única vez — se o cliente voltar, não empurra de volta)
+  const avancouDeepLink = useRef(false);
+  useEffect(() => {
+    if (avancouDeepLink.current || !deepLink || passo !== 0) return;
+    if (ativos.some((s) => s.id === deepLink)) {
+      avancouDeepLink.current = true;
+      setPasso(1);
+    }
+  }, [deepLink, passo, ativos]);
 
   // Pré-preenche quando logado com Google
   useEffect(() => {
@@ -561,7 +574,7 @@ export default function Agendar() {
                       <div className="muted" style={{ fontSize: 17 }}>
                         {s.duracaoMin} min
                         {promo && (
-                          <span style={{ marginLeft: 8, color: ativa ? '#22c55e' : undefined }}>
+                          <span style={{ marginLeft: 8, color: '#f59e0b' }}>
                             <Tag size={12} style={{ verticalAlign: '-1px' }} />{' '}
                             {ativa ? `promo hoje (${diaNome})` : `promo ${diaNome}`}
                           </span>
@@ -575,7 +588,7 @@ export default function Agendar() {
                         {fmtBRL(s.preco)}
                       </div>
                     )}
-                    <b style={{ fontSize: 21, ...(ativa ? { color: '#22c55e' } : {}) }}>
+                    <b style={{ fontSize: 21, ...(ativa ? { color: '#f59e0b' } : {}) }}>
                       {fmtBRL(hojePreco)}
                     </b>
                     {promo && !ativa && (
@@ -595,7 +608,7 @@ export default function Agendar() {
           <>
             <p className="muted" style={{ fontSize: 18, marginBottom: 4 }}>
               <b>{servico.nome}</b> · {servico.duracaoMin} min · {fmtBRL(total)}
-              {promoAtiva && <span style={{ color: '#22c55e' }}> (promo hoje)</span>}
+              {promoAtiva && <span style={{ color: '#f59e0b' }}> (promo hoje)</span>}
             </p>
 
             {/* Calendário do mês */}
