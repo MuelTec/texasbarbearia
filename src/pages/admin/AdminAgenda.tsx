@@ -140,9 +140,10 @@ function LinhaAgendamento({
   const cli = STATUS_CLIENTE[statusCliente(a, assinaturas)];
   const zap = whatsLink(a.whatsapp);
   const nomePag =
-    NOME_PAG[a.pagamento] ??
-    formas.find((f) => f.id === a.pagamento)?.nome ??
-    a.pagamento;
+    (NOME_PAG[a.pagamento] ??
+      formas.find((f) => f.id === a.pagamento)?.nome ??
+      a.pagamento) +
+    (a.parcelas && a.parcelas > 1 ? ` · ${a.parcelas}x` : '');
 
   return (
     <div className="ag-linha">
@@ -244,6 +245,8 @@ type Payload = {
   status: StatusAgendamento;
   /** banda escolhida no cartão (undefined limpa — cai na taxa padrão) */
   bandeira?: string;
+  /** parcelas do crédito (> 1 = parcelado com juros embutido) */
+  parcelas?: number;
 };
 
 function FormAgendamento({
@@ -287,6 +290,10 @@ function FormAgendamento({
 
   const servico = servicos.find((s) => s.id === servicoId);
   const dur = servico?.duracaoMin ?? 40;
+  const [parcelas, setParcelas] = useState(inicial?.parcelas ?? 1);
+  const formaAtual = formas.find((f) => f.id === pag);
+  const ehCredito =
+    !!formaAtual && formaCartao(formaAtual) && tipoCartao(formaAtual) === 'credito';
 
   /* horários ocupados do dia selecionado */
   const ocupadas = useMemo(() => {
@@ -380,22 +387,22 @@ function FormAgendamento({
     setErro('');
     // mesmo cálculo do cliente: no cartão a taxa da maquininha vai embutida
     // (a bandeira escolhida na criação mantém a própria taxa na edição)
-    const forma = formas.find((f) => f.id === pag);
+    const forma = formaAtual;
     const banda = forma && formaCartao(forma) ? inicial?.bandeira : undefined;
-    // tipo da forma (crédito/débito) define a taxa padrão — igual ao site
-    const tipoF = forma && formaCartao(forma) ? tipoCartao(forma) ?? pag : pag;
-    const t = taxaCartao(config, tipoF, servico.preco, banda);
+    const parc = ehCredito && parcelas > 1 ? parcelas : undefined;
+    const t = taxaCartao(config, servico.preco, banda, parc);
     onSalvar({
       nome: nome.trim(),
       whatsapp: whats.trim(),
       servicoId: servico.id,
       servicoNome: servico.nome,
-      preco: totalComTaxa(config, tipoF, servico.preco, banda),
+      preco: totalComTaxa(config, servico.preco, banda, parc),
       taxaPaga: t > 0 ? t : undefined,
       inicio: ini.toISOString(),
       fim: fim.toISOString(),
       pagamento: pag as Agendamento['pagamento'],
       bandeira: banda,
+      parcelas: parc,
       status,
     });
   };
@@ -494,6 +501,21 @@ function FormAgendamento({
             ))}
           </select>
         </div>
+        {ehCredito && (
+          <div className="field">
+            <label>Parcelas</label>
+            <select
+              value={parcelas}
+              onChange={(e) => setParcelas(Number(e.target.value))}
+            >
+              {Array.from({ length: 4 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? '1x à vista' : `${n}x`}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="field">
           <label>Status do agendamento</label>
           <select

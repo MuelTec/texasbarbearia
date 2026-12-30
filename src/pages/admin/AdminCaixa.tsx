@@ -299,9 +299,9 @@ export default function AdminCaixa() {
     .reduce((s, [, v]) => s + v, 0);
   const perTaxa =
     perAg.reduce(
-      (s, a) => s + (a.taxaPaga ?? taxaCartao(config, a.pagamento, a.preco)),
+      (s, a) => s + (a.taxaPaga ?? taxaCartao(config, a.preco, a.bandeira)),
       0
-    ) + perVd.reduce((s, v) => s + taxaCartao(config, v.metodo, v.valor), 0);
+    ) + perVd.reduce((s, v) => s + taxaCartao(config, v.valor), 0);
   const perSaidas = caixa.saidas.filter((x) => desde(x.criadoEm)).reduce((s, x) => s + x.valor, 0);
   const perSup = caixa.suplementos.filter((x) => desde(x.criadoEm)).reduce((s, x) => s + x.valor, 0);
   const perSang = caixa.sangrias.filter((x) => desde(x.criadoEm)).reduce((s, x) => s + x.valor, 0);
@@ -319,10 +319,10 @@ export default function AdminCaixa() {
       entradasAg.reduce(
         // `taxaPaga` = taxa gravada no ato (preco já vem com a taxa somada);
         // lançamento antigo sem `taxaPaga` cai no cálculo sobre o valor
-        (s, a) => s + (a.taxaPaga ?? taxaCartao(config, a.pagamento, a.preco)),
+        (s, a) => s + (a.taxaPaga ?? taxaCartao(config, a.preco, a.bandeira)),
         0
       ) +
-      entradasVd.reduce((s, v) => s + taxaCartao(config, v.metodo, v.valor), 0),
+      entradasVd.reduce((s, v) => s + taxaCartao(config, v.valor), 0),
     [entradasAg, entradasVd, config]
   );
 

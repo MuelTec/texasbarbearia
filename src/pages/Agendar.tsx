@@ -144,6 +144,7 @@ export default function Agendar() {
   const [aniv, setAniv] = useState('');
   const [pagamento, setPagamento] = useState<Pagamento | null>(null);
   const [bandeira, setBandeira] = useState<string | null>(null);
+  const [parcelas, setParcelas] = useState(1);
   const [erro, setErro] = useState('');
   const [ok, setOk] = useState<Agendamento | null>(null);
   // txid do Pix no passo de pagamento (fixo por sessão do formulário)
@@ -285,11 +286,11 @@ export default function Agendar() {
   const tipoSel = ehCartao && formaSel ? tipoCartao(formaSel) : null;
   const visSel = bandeirasDoTipo(bandeiras, tipoSel);
   const bandeiraEff = visSel.find((b) => b.id === bandeira)?.id ?? visSel[0]?.id;
-  const taxaDaForma = (f: { id: string; nome: string }) => {
+  const taxaDaForma = (f: { id: string; nome: string }, n = parcelas) => {
     const tipo = formaCartao(f) ? tipoCartao(f) : null;
     const vis = bandeirasDoTipo(bandeiras, tipo);
     const bId = vis.find((b) => b.id === bandeira)?.id ?? vis[0]?.id;
-    return taxaCartao(config, tipo ?? f.id, base, formaCartao(f) ? bId : undefined);
+    return taxaCartao(config, base, formaCartao(f) ? bId : undefined, n);
   };
   const taxaSel = formaSel ? taxaDaForma(formaSel) : 0;
   const total = Math.round((base + taxaSel) * 100) / 100;
@@ -356,6 +357,7 @@ export default function Agendar() {
       aniversario: aniv || undefined,
       pagamento: pagEfetivo,
       bandeira: ehCartao && bandeiraEff ? bandeiraEff : undefined,
+      parcelas: tipoSel === 'credito' && parcelas > 1 ? parcelas : undefined,
       status: 'pendente',
       criadoEm: new Date().toISOString(),
     };
@@ -821,6 +823,14 @@ export default function Agendar() {
                   </div>
                 </>
               )}
+              {tipoSel === 'credito' && parcelas > 1 && (
+                <div className="info-row">
+                  <span className="info-row__k">Parcelas</span>
+                  <span className="info-row__v">
+                    {parcelas}x de {fmtBRL(Math.round((total / parcelas) * 100) / 100)}
+                  </span>
+                </div>
+              )}
               <div className="info-row">
                 <span className="info-row__k">Total</span>
                 <span className="info-row__v" style={{ fontSize: 23 }}>
@@ -847,11 +857,17 @@ export default function Agendar() {
               .map((f) => {
                 const Ico = ICO_PAG[f.id] ?? CreditCard;
                 const taxaOp = taxaDaForma(f);
+                const totOp = Math.round((base + taxaOp) * 100) / 100;
+                const parcOp =
+                  parcelas > 1 && formaCartao(f) && tipoCartao(f) === 'credito';
                 return (
                   <button
                     key={f.id}
                     className="card"
-                    onClick={() => setPagamento(f.id as Pagamento)}
+                    onClick={() => {
+                      if (f.id !== pagEfetivo) setParcelas(1);
+                      setPagamento(f.id as Pagamento);
+                    }}
                     style={{
                       display: 'flex',
                       width: '100%',
@@ -877,8 +893,12 @@ export default function Agendar() {
                       </div>
                       {taxaOp > 0 && (
                         <div style={{ fontSize: 16, color: '#f59e0b' }}>
-                          + {fmtBRL(taxaOp)} de taxa → total{' '}
-                          {fmtBRL(Math.round((base + taxaOp) * 100) / 100)}
+                          + {fmtBRL(taxaOp)} de taxa → total {fmtBRL(totOp)}
+                          {parcOp
+                            ? ` · ${parcelas}x de ${fmtBRL(
+                                Math.round((totOp / parcelas) * 100) / 100
+                              )}`
+                            : ''}
                         </div>
                       )}
                     </div>
@@ -910,6 +930,35 @@ export default function Agendar() {
                       {b.tipo
                         ? ` · ${b.tipo === 'credito' ? 'crédito' : 'débito'}`
                         : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* parcelado só no crédito: até 4x, juro crescente por parcela */}
+            {tipoSel === 'credito' && (
+              <div style={{ marginBottom: 10 }}>
+                <p className="muted" style={{ fontSize: 16, margin: '4px 0 8px' }}>
+                  Em quantas parcelas?
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {Array.from({ length: 4 }, (_, i) => i + 1).map((n) => (
+                    <button
+                      key={n}
+                      className="btn btn--sm"
+                      onClick={() => setParcelas(n)}
+                      style={
+                        parcelas === n
+                          ? undefined
+                          : {
+                              background: 'var(--surface)',
+                              color: 'var(--ink)',
+                              border: '1px solid var(--border)',
+                            }
+                      }
+                    >
+                      {n === 1 ? '1x à vista' : `${n}x`}
                     </button>
                   ))}
                 </div>

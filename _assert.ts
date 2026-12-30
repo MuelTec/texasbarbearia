@@ -26,23 +26,30 @@ const eq = (rot: string, obt: unknown, esp: unknown) => {
   }
 };
 
+// a bandeira é a única fonte de taxa de cartão
 const cfg = {
-  taxaCredito: { tipo: 'percent', valor: 5 },
-  taxaDebito: { tipo: 'percent', valor: 3 },
+  bandeiras: [{ id: 'visa', nome: 'Visa', taxa: { tipo: 'percent', valor: 5 } }],
 } as unknown as Config;
 const cfgFixo = {
-  taxaCredito: { tipo: 'fixo', valor: 2 },
-  taxaDebito: { tipo: 'percent', valor: 0 },
+  bandeiras: [{ id: 'f', nome: 'Fixa', taxa: { tipo: 'fixo', valor: 2 } }],
 } as unknown as Config;
 
 // ---- taxa somada no cliente ----
-eq('crédito 5% soma no total', totalComTaxa(cfg, 'credito', 55), 57.75);
-eq('débito 3% soma no total', totalComTaxa(cfg, 'debito', 55), 56.65);
-eq('pix não leva taxa', totalComTaxa(cfg, 'pix', 55), 55);
-eq('arredonda pro centavo', totalComTaxa(cfg, 'credito', 49.99), 52.49);
-eq('taxa fixa R$2', totalComTaxa(cfgFixo, 'credito', 55), 57);
-eq('taxa 0 = desligada', totalComTaxa(cfgFixo, 'debito', 55), 55);
-eq('taxaCartao fixa tem teto no valor', taxaCartao(cfgFixo, 'credito', 1), 1);
+eq('taxa da bandeira soma no total', totalComTaxa(cfg, 55, 'visa'), 57.75);
+eq('arredonda pro centavo', totalComTaxa(cfg, 49.99, 'visa'), 52.49);
+eq('taxa fixa R$2', totalComTaxa(cfgFixo, 55, 'f'), 57);
+eq('taxaCartao fixa tem teto no valor', taxaCartao(cfgFixo, 1, 'f'), 1);
+eq('sem bandeira = sem taxa', totalComTaxa(cfg, 55), 55);
+eq('bandeira desconhecida = sem taxa', totalComTaxa(cfg, 55, 'xxx'), 55);
+eq(
+  'taxa zerada na bandeira = desligada',
+  taxaCartao(
+    { ...cfg, bandeiras: [{ id: 'z', nome: 'Z', taxa: { tipo: 'percent', valor: 0 } }] } as Config,
+    55,
+    'z'
+  ),
+  0
+);
 
 // ---- saldo de crédito ----
 const ag = (p: Partial<Agendamento>): Agendamento => ({
@@ -100,20 +107,17 @@ eq('desfazer faltou devolve o saldo', saldoCredito({ agendamentos: [usando], cre
 
 // ---- taxa por bandeira (cada bandeira sua taxa) ----
 const cfgBanda = {
-  taxaCredito: { tipo: 'percent', valor: 5 },
-  taxaDebito: { tipo: 'percent', valor: 3 },
   bandeiras: [
     { id: 'visa', nome: 'Visa', taxa: { tipo: 'percent', valor: 4 } },
     { id: 'elo', nome: 'Elo', taxa: { tipo: 'fixo', valor: 2 } },
     { id: 'sem', nome: 'Sem taxa' },
   ],
 } as unknown as Config;
-eq('bandeira percentual substitui a padrão', taxaCartao(cfgBanda, 'credito', 100, 'visa'), 4);
-eq('bandeira com taxa fixa', totalComTaxa(cfgBanda, 'debito', 100, 'elo'), 102);
-eq('bandeira sem taxa cai na padrão', taxaCartao(cfgBanda, 'credito', 100, 'sem'), 5);
-eq('bandeira desconhecida cai na padrão', taxaCartao(cfgBanda, 'debito', 100, 'xxx'), 3);
-eq('sem bandeira mantém a taxa padrão', taxaCartao(cfgBanda, 'credito', 100), 5);
-eq('forma fora do cartão não tem taxa', taxaCartao(cfgBanda, 'pix', 100), 0);
+eq('bandeira percentual', taxaCartao(cfgBanda, 100, 'visa'), 4);
+eq('bandeira com taxa fixa', totalComTaxa(cfgBanda, 100, 'elo'), 102);
+eq('bandeira sem taxa = 0', taxaCartao(cfgBanda, 100, 'sem'), 0);
+eq('bandeira desconhecida = 0', taxaCartao(cfgBanda, 100, 'xxx'), 0);
+eq('sem bandeira = 0', taxaCartao(cfgBanda, 100), 0);
 
 // ---- reconhece qualquer forma de cartão (ids extras do painel) ----
 eq('id canônico crédito é cartão', formaCartao({ id: 'credito', nome: 'x' }), true);
@@ -148,6 +152,55 @@ eq(
   bandeirasDoTipo(tipoBandeiras, null).map((b) => b.id),
   ['visa', 'elo', 'hiper']
 );
+
+// ---- parcelamento: juro por parcela da bandeira (2x/3x/4x, até 4x) ----
+const cfgParc = {
+  bandeiras: [
+    {
+      id: 'mc',
+      nome: 'Mastercard',
+      tipo: 'credito',
+      taxa: { tipo: 'percent', valor: 2.45 },
+      j2: 2.75,
+      j3: 3.05,
+      j4: 3.25,
+    },
+    {
+      id: 'zero',
+      nome: 'Sem juros',
+      tipo: 'credito',
+      taxa: { tipo: 'percent', valor: 2.45 },
+      j2: 0,
+    },
+  ],
+} as unknown as Config;
+eq('à vista usa a taxa base da bandeira', taxaCartao(cfgParc, 1000, 'mc', 1), 24.5);
+eq('2x usa o j2', taxaCartao(cfgParc, 1000, 'mc', 2), 27.5);
+eq('3x usa o j3 (mais que2x)', taxaCartao(cfgParc, 1000, 'mc', 3), 30.5);
+eq('4x usa o j4 (mais que3x)', taxaCartao(cfgParc, 1000, 'mc', 4), 32.5);
+eq(
+  'sem j4 cai no j3',
+  taxaCartao(
+    { ...cfgParc, bandeiras: [{ id: 's', nome: 's', taxa: { tipo: 'percent', valor: 2 }, j3: 5 }] } as Config,
+    100,
+    's',
+    4
+  ),
+  5
+);
+eq(
+  'sem j3 cai no j2',
+  taxaCartao(
+    { ...cfgParc, bandeiras: [{ id: 's', nome: 's', taxa: { tipo: 'percent', valor: 2 }, j2: 4 }] } as Config,
+    100,
+    's',
+    3
+  ),
+  4
+);
+eq('juro zerado = parcelado sem juros', taxaCartao(cfgParc, 1000, 'zero', 3), 0);
+eq('parcelas sem bandeira = sem taxa', taxaCartao(cfgParc, 1000, undefined, 4), 0);
+eq('total já soma o juros do parcelado', totalComTaxa(cfgParc, 1000, 'mc', 3), 1030.5);
 
 // ---- telefone: máscara e validação ----
 eq('máscara parcial (DDD)', mascaraTel('11'), '(11');

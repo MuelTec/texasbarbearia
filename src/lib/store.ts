@@ -62,11 +62,8 @@ export interface Config {
   datasFechadas?: string[];
   /** Nº de faltas antes de exigir pagamento adiantado (0 = desligado) */
   faltasLimite?: number;
-  /** Taxa da maquininha — cartão (crédito/débito) fechado na máquina */
-  taxaCredito?: Taxa;
-  taxaDebito?: Taxa;
-  /** Bandeiras do cartão: o cliente escolhe no agendamento e a taxa da
-   *  bandeira substitui a padrão (crédito/débito) */
+  /** Bandeiras do cartão: o cliente escolhe no agendamento e cada uma tem
+   *  a própria taxa (a única fonte de taxa de cartão) */
   bandeiras?: Bandeira[];
   /** Fotos da vitrine (tela inicial) — máx. 8, geridas no painel */
   vitrineFotos?: string[];
@@ -78,7 +75,13 @@ export interface Bandeira {
   nome: string; // ex.: 'Visa', 'Mastercard'
   /** crédito ou débito — filtra as bandeiras pela forma de pagamento escolhida */
   tipo?: 'credito' | 'debito';
+  /** taxa à vista (crédito) ou do débito — o tipo (%) vale pra parcelas também */
   taxa?: Taxa;
+  /** juros por parcela do crédito (2x/3x/4x) — mesmo tipo da `taxa`;
+   *  vazio = cai na menor configurada → à vista */
+  j2?: number;
+  j3?: number;
+  j4?: number;
 }
 
 /** Chave Pix estática do salão (BR Code sai com o valor já preenchido) */
@@ -183,6 +186,8 @@ export interface Agendamento {
   criadoEm: string;
   /** id da bandeira escolhida no cartão (quando a taxa veio da bandeira) */
   bandeira?: string;
+  /** nº de parcelas escolhidas no crédito (> 1 = parcelado com juros) */
+  parcelas?: number;
 }
 
 /**
@@ -415,20 +420,29 @@ export const ENTRA_NO_CAIXA = (m: string) => m !== 'fiado';
 
 /**
  * Taxa da maquininha cobrada num lançamento no cartão.
- * Crédito e débito têm taxas independentes (Config); 0 = sem taxa configurada.
- * Com `bandeiraId`, a taxa da bandeira escolhida substitui a padrão —
- * vale pra qualquer forma de cartão (inclusive as extras do painel).
+ * A bandeira é a única fonte de taxa: sem `bandeiraId` ou sem taxa na
+ * bandeira = 0 (formas que não são cartão nunca passam bandeira).
+ * `parcelas` (até 4x) usa o juro da parcela na bandeira (j2/j3/j4, quanto
+ * mais vezes maior); sem juro configurado cai no da menor parcela → à vista.
  * Fixo é por lançamento; o teto evita a taxa estornar o próprio valor.
  */
 export const taxaCartao = (
   cfg: Config,
-  metodo: string,
   valor: number,
-  bandeiraId?: string
+  bandeiraId?: string,
+  parcelas = 1
 ): number => {
-  const t =
-    (bandeiraId ? cfg.bandeiras?.find((b) => b.id === bandeiraId)?.taxa : undefined) ??
-    (metodo === 'credito' ? cfg.taxaCredito : metodo === 'debito' ? cfg.taxaDebito : undefined);
+  const b = bandeiraId ? cfg.bandeiras?.find((x) => x.id === bandeiraId) : undefined;
+  const faixa =
+    parcelas >= 4
+      ? b?.j4 ?? b?.j3 ?? b?.j2
+      : parcelas === 3
+      ? b?.j3 ?? b?.j2
+      : parcelas === 2
+      ? b?.j2
+      : undefined;
+  const t: Taxa | undefined =
+    b?.taxa && faixa !== undefined ? { tipo: b.taxa.tipo, valor: faixa } : b?.taxa;
   if (!t || !(t.valor > 0)) return 0;
   const v = t.tipo === 'percent' ? (valor * t.valor) / 100 : t.valor;
   return Math.min(v, valor);
@@ -454,8 +468,12 @@ export const bandeirasDoTipo = (
 ): Bandeira[] => (tipo ? bs.filter((b) => !b.tipo || b.tipo === tipo) : bs);
 
 /** Total que o cliente paga no cartão: base + taxa somada (centavos certos) */
-export const totalComTaxa = (cfg: Config, metodo: string, base: number, bandeiraId?: string): number =>
-  Math.round((base + taxaCartao(cfg, metodo, base, bandeiraId)) * 100) / 100;
+export const totalComTaxa = (
+  cfg: Config,
+  base: number,
+  bandeiraId?: string,
+  parcelas = 1
+): number => Math.round((base + taxaCartao(cfg, base, bandeiraId, parcelas)) * 100) / 100;
 
 /** telefone comparável: só dígitos e sem o 55 do país na frente */
 export const telNormal = (s: string) => {
